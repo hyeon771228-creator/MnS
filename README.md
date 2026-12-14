@@ -3,6 +3,7 @@
 재현 논문: 신성일(2007), 「위험물 운송차량의 다목적 경로 및 스케줄 관리 방안」, 대한교통학회지 25(5), pp.161–172.
 
 ## 실행
+- **온라인 실행**: https://hyeon771228-creator.github.io/MnS/
 - **브라우저**: `index.html`을 더블클릭해 Chrome/Edge로 엽니다. Three.js를 CDN에서 불러오므로 인터넷 연결이 필요합니다.
   - 파일로 열리지 않으면 상위 폴더에서 `python -m http.server 8765 --directory hazmat-sim`을 실행한 뒤 http://localhost:8765 로 접속합니다.
 - **실험 결과 재생성**: `node run_experiments.js` → `results.md`(보고서용 표 전체)가 만들어집니다.

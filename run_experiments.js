@@ -101,6 +101,37 @@ for (const dyn of [false, true]) {
     [mode.name, result.stats.found, result.ndp.length, best ? best.attr.time : '-', best ? f1(best.attr.dist) : '-', best ? best.attr.risk : '-', best ? best.attr.won : '-', best ? (best.attr.oddShare * 100).toFixed(0) + '%' : '-', best ? best.attr.roads.join('→') : '없음']));
 }
 
+
+// ================= E4 통합운송관리센터 (본 논문 아이디어)
+md('## E4-① 실시간 사고 대응 (혼합 차량단 5대: V2·V4 L4, 통제 60분, 통보지연 1분, 현장정체 10분)');
+for (const inc of E.INCIDENTS) {
+  const r = E.runIncident(net, { K: 40 }, E.presetMixedFleet(net), { incident: inc.id, t0: 20, duration: 60 });
+  md(`### ${inc.name} — 통제 ${E.clock(r.closure.t0)}~${E.clock(r.closure.t1)}`);
+  const A = r.strategies.individual.totals, B = r.strategies.center.totals;
+  tbl(['대응 방식', '총시간', '총지연', '영향차량', 'MRM', '사고지점 2km 체류(차량·분)', '접촉', '혼재금지', '총비용(원)'], [
+    ['사전계획(사고 없음)', r.planTotals.time, 0, '-', '-', '-', '-', '-', '-'],
+    ['현행: 개별 인지', A.time, A.delay, A.affected, A.mrm, A.nearMin, A.contacts, A.severe, A.won],
+    ['통합관리센터 실시간 대응', B.time, B.delay, B.affected, B.mrm, B.nearMin, B.contacts, B.severe, B.won]]);
+  tbl(['차량', '모드', '현행 대응', '지연', '센터 대응', '지연'], E.presetMixedFleet(net).map((v, i) => {
+    const a = r.strategies.individual.vehicles[i], b = r.strategies.center.vehicles[i];
+    return [v.id, v.mode === 'auto' ? 'L4' : '유인', a.event, a.delay, b.event, b.delay];
+  }));
+}
+md('## E4-② ODD 확대 정책 평가 (L4 자율주행 손익분기)');
+const ox = E.oddExpansion(net, {});
+md(`유인 기준: ${ox.manned.time}분 · 위험 ${ox.manned.risk} · ${ox.manned.won}원. 손익분기(L4 시간 ≤ 유인 +5%): ${ox.breakeven ? (ox.breakeven.coverage * 100).toFixed(0) + '% (' + ox.breakeven.extra.join(', ') + ')' : '미달'}`);
+md();
+tbl(['ODD 비율', '추가 노선', 'L4 탐색경로', 'L4 시간', 'L4 위험', 'L4 비용', 'L3 시간', 'L3 위험', 'L3 비용'], ox.levels.map((l) => [(l.coverage * 100).toFixed(0) + '%', l.added.join(', ') || '(기존)', l.auto ? l.auto.found : 0, l.auto ? l.auto.time : '-', l.auto ? l.auto.risk : '-', l.auto ? l.auto.won : '-', l.mixed ? l.mixed.time : '-', l.mixed ? l.mixed.risk : '-', l.mixed ? l.mixed.won : '-']));
+md('## E4-③ 혼합 차량단 통합 배정 (효율성 vs 안전성)');
+const ig = E.integratedStrategies(net, {});
+md(`S4 정책 ODD 노선: ${ig.oddRoads.join(', ')} (연장 ${(ig.oddCoverage * 100).toFixed(0)}%)`);
+md();
+const b0 = ig.runs[0].totals, pc = (a, b) => ((b - a) / a * 100).toFixed(0) + '%';
+tbl(['전략', '총시간', '총거리', '총비용(원)', '총위험', '접촉', '혼재금지', '상충지수', '시간Δ', '비용Δ', '위험Δ', '상충Δ'], ig.runs.map((x) => [x.id + ' ' + x.name, x.totals.time, x.totals.dist, x.totals.won, x.totals.risk, x.totals.contacts, x.totals.severeContacts, x.totals.conflictIndex, pc(b0.time, x.totals.time), pc(b0.won, x.totals.won), pc(b0.risk, x.totals.risk), pc(b0.conflictIndex, x.totals.conflictIndex)]));
+md('## E4-④ 이해관계자별 경로 선택');
+const sh = E.stakeholderChoice(net, {});
+tbl(['관점', 'θ', 'k', '평균노출', '시간', '변경', '경로'], sh.picks.map((x) => [x.s.name, x.s.w.join('/'), x.p.k, f1(x.p.attr.exposure), x.p.attr.time, x.p.attr.changes, x.p.attr.roads.join('→')]));
+
 const file = path.join(__dirname, 'results.md');
 fs.writeFileSync(file, out.join('\n'), 'utf8');
 console.log('saved', file);

@@ -267,6 +267,7 @@
     s.buffer = s.bufferOverride != null ? s.bufferOverride : hz.buffer;
     s.severity = hz.severity;
     s.modeDef = MODES[s.mode] || MODES.manned;
+    s.oddExtra = s.oddExtra instanceof Set ? s.oddExtra : new Set(s.oddExtra || []);
     s.exp = linkExposureTable(net, s.buffer);
     return s;
   }
@@ -274,6 +275,7 @@
     return sc.dynamicPop ? sc.exp.R[lid] * residentShare(t) + sc.exp.F[lid] * floatingShare(t) : sc.exp.R[lid];
   }
   function oddAllowed(sc, link, t0, t1) {
+    if (sc.oddExtra && sc.oddExtra.has(link.road)) return true; // 정책적 ODD 확대 노선
     if (!link.odd) return false;
     if (link.odd === 'always') return true;
     return !overlap(t0, t1, sc.oddPeak[0], sc.oddPeak[1]);
@@ -286,6 +288,11 @@
     let v = sc.speed;
     if (sc.congestion && link.dense && t >= 30 && t < 150) v *= 0.7; // 첨두시 혼잡
     return Math.max(1, Math.round((link.len / v) * 60));
+  }
+  function closedLink(sc, link, t0, t1) {
+    if (!sc.closures) return false;
+    for (const c of sc.closures) if (c.edge === link.edge && overlap(t0, t1, c.t0, c.t1)) return true;
+    return false;
   }
   function regulated(sc, link, t0, t1) {
     return sc.stw.enabled && link.zone && overlap(t0, t1, sc.stw.window[0], sc.stw.window[1]);
@@ -375,7 +382,7 @@
     const dtw0 = Math.max(0, sc.dtw[0]), dtw1 = Math.min(T, sc.dtw[1]);
     const atw0 = sc.atw[0], atw1 = Math.min(T, sc.atw[1]);
     const waitSet = new Set(sc.wtw.enabled ? sc.wtw.nodes : []);
-    for (let t = dtw0; t <= dtw1; t++) arc(0, state(sc.origin, t, -1), 0, KIND_SRC, -1);
+    for (let t = dtw0; t <= dtw1; t++) arc(0, state(sc.origin, t, sc.startLink != null ? sc.startLink : -1), 0, KIND_SRC, -1);
     const sinkArcs = [];
     let pruned = 0;
     for (let t = 0; t <= T; t++) {
@@ -399,7 +406,8 @@
           const t2 = t + tt;
           if (t2 > T) continue;
           if (t2 + lb[l.to] > atw1 || t2 + lb[l.to] - dtw1 > sc.otw) { pruned++; continue; }
-          if (regulated(sc, l, t, t2)) continue;                       // STW
+          if (regulated(sc, l, t, t2)) continue;
+          if (closedLink(sc, l, t, t2)) continue;                    // 사고·통제 링크                       // STW
           if (md.oddOnly && !oddAllowed(sc, l, t, t2)) continue;       // ODD
           const cpen = conflictCost(sc, l, t, t2);
           if (cpen > 0 && sc.conflict.hard) continue;
@@ -640,7 +648,7 @@
     const out = [];
     for (const v of fleet) {
       const sc = Object.assign({}, base, {
-        origin: v.o, dest: v.d, dtw: [v.dep, v.dep], hazClass: v.cls, K,
+        origin: v.o, dest: v.d, dtw: [v.dep, v.dep], hazClass: v.cls, K, mode: v.mode || base.mode || 'manned',
         conflict: coordinated ? { occupancy: occ, penalty, sepMin, hard: !!opts.hard, cls: v.cls } : null,
       });
       const res = solve(net, sc);
@@ -653,7 +661,7 @@
     const contacts = evaluateContacts(net, fleet, routes, sepMin);
     const sum = (f) => out.reduce((s, o) => s + (o.pick ? f(o.pick.attr) : 0), 0);
     return {
-      coordinated, vehicles: out, contacts,
+      coordinated, vehicles: out, contacts, occupancy: occ,
       totals: {
         contacts: contacts.length,
         severeContacts: contacts.filter((c) => c.factor >= 1).length,
@@ -751,10 +759,226 @@
     return log;
   }
 
+  /* =====================================================================
+   *  E4. 자율주행 위험물 화물차 통합운송관리센터 (본 논문 아이디어)
+   *   ① 실시간 사고 대응(동적 재탐색·MRM)  ② ODD 확대 정책 평가
+   *   ③ 혼합 차량단 통합 배정            ④ 이해관계자별 가중치
+   * ===================================================================== */
+  const minZ = (arr) => arr.reduce((b, p) => (!b || p.attr.Z < b.attr.Z ? p : b), null);
+  function presetMixedFleet(net) {
+    return presetFleet(net).map((v) => Object.assign({}, v, { mode: v.id === 'V2' || v.id === 'V4' ? 'auto' : 'manned' }));
+  }
+  const INCIDENTS = [
+    { id: 'hangang', name: '한강로 교량 사고(도심 관통축)', cells: [[6, 4], [6, 5]] },
+    { id: 'daebang', name: '대방로 다중추돌(남서 방사축)', cells: [[5, 3], [6, 4]] },
+    { id: 'dongil',  name: '동일로 교량 통제(ODD 상시노선)', cells: [[9, 4], [9, 5]] },
+  ];
+  function incidentEdge(net, id) {
+    const inc = INCIDENTS.find((x) => x.id === id) || INCIDENTS[0];
+    const a = net.gid(...inc.cells[0]), b = net.gid(...inc.cells[1]);
+    const e = net.edges.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+    return { inc, edge: e ? e.id : -1 };
+  }
+  function rebuildRoute(dep, moves) {
+    if (!moves.length) return { dep, arr: dep, moves, visits: [], waits: 0, loop: false };
+    const visits = [];
+    let waits = 0, t = dep, arriveT = dep;
+    for (const m of moves) {
+      if (m.t0 > t) waits += m.t0 - t;
+      visits.push({ node: m.from, t0: arriveT, t1: m.t0 });
+      arriveT = m.t1; t = m.t1;
+    }
+    visits.push({ node: moves[moves.length - 1].to, t0: arriveT, t1: arriveT });
+    return { dep, arr: t, moves, visits, waits, loop: false };
+  }
+  function routePos(net, route, t) {
+    if (!route.moves.length || t < route.dep || t > route.arr) return null;
+    for (const m of route.moves) {
+      if (t < m.t0) { const n = net.nodes[m.from]; return { x: n.x, y: n.y }; }
+      if (t <= m.t1) {
+        const a = net.nodes[m.from], b = net.nodes[m.to], s = (t - m.t0) / Math.max(1e-6, m.t1 - m.t0);
+        return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
+      }
+    }
+    const n = net.nodes[route.moves[route.moves.length - 1].to];
+    return { x: n.x, y: n.y };
+  }
+  function shiftMoves(moves, d) { return moves.map((m) => Object.assign({}, m, { t0: m.t0 + d, t1: m.t1 + d })); }
+  // 현재 상태(node, t, 유입링크)에서 남은 경로를 시간-공간 네트워크로 재탐색
+  function planFrom(net, vsc, node, t, inLink, extra) {
+    if (node === vsc.dest) return [];
+    const sc = Object.assign({}, vsc, { origin: node, dtw: [t, t], startLink: inLink, K: 15, atw: [0, 300], otw: 300, conflict: null }, extra || {});
+    const res = solve(net, sc);
+    const best = minZ(res.ndp.length ? res.ndp : res.paths);
+    return best ? best.route.moves : null;
+  }
+  const usesClosed = (net, m, c) => net.links[m.link].edge === c.edge && overlap(m.t0, m.t1, c.t0, c.t1);
+
+  // 현행(개별 인지): 운전자/차량이 통제 지점에 도착해서야 인지 → 유인은 현장 우회, L4는 MRM 정차 후 개통 대기
+  function respondIndividual(net, vsc, plan, c, queueMin = 10) {
+    const moves = plan.moves, idx = moves.findIndex((m) => usesClosed(net, m, c));
+    if (idx < 0) return { route: plan, event: '영향 없음', mrm: false };
+    const m = moves[idx];
+    if (m.t0 < c.t0) { // 사고 순간 해당 링크 위 → 고립
+      const remain = Math.max(1, m.t1 - c.t0), nt1 = c.t1 + remain;
+      const cur = Object.assign({}, m, { t1: nt1 });
+      return { route: rebuildRoute(plan.dep, moves.slice(0, idx).concat([cur], shiftMoves(moves.slice(idx + 1), nt1 - m.t1))), event: '사고 링크 위 고립', mrm: false };
+    }
+    const prefix = moves.slice(0, idx), inLink = idx > 0 ? moves[idx - 1].link : -1;
+    if (vsc.mode !== 'auto') { // 현장 정체 대기열에서 queueMin분 지체 후 인지·우회 (가정)
+      const tq = Math.min(c.t1, m.t0 + queueMin);
+      const nm = tq < c.t1 ? planFrom(net, vsc, m.from, tq, inLink, { closures: [c] }) : null;
+      if (nm) return { route: rebuildRoute(plan.dep, prefix.concat(nm)), event: `현장 정체 ${tq - m.t0}분 후 우회`, mrm: false, replanAt: { node: m.from, t: tq }, holdAt: { node: m.from, t0: m.t0, t1: tq } };
+    }
+    const d = c.t1 - m.t0; // MRM: 통제 지점 앞 정차 → 개통 후 원래 경로
+    return { route: rebuildRoute(plan.dep, prefix.concat(shiftMoves(moves.slice(idx), d))), event: vsc.mode === 'auto' ? 'MRM 정차·개통 대기 ' + d + '분' : '현장 대기 ' + d + '분', mrm: vsc.mode === 'auto', holdAt: { node: m.from, t0: m.t0, t1: c.t1 } };
+  }
+  // 통합관리센터: 사고 접수(tN) 즉시 영향 차량 전체를 현재 위치에서 재탐색(타 차량 점유 반영), L4는 ODD 내 원격 재경로, 불가 시 MRM
+  function respondCenter(net, vsc, plan, c, tN, occ, opts) {
+    const moves = plan.moves;
+    if (!moves.some((m) => m.t1 > tN && usesClosed(net, m, c))) return { route: plan, event: '영향 없음', mrm: false };
+    let k = moves.findIndex((m) => m.t1 > tN);
+    let prefix, node, t, inLink;
+    if (moves[k].t0 < tN) {
+      if (usesClosed(net, moves[k], c)) return respondIndividual(net, vsc, plan, c, 0); // 이미 사고 링크 위
+      prefix = moves.slice(0, k + 1); node = moves[k].to; t = moves[k].t1; inLink = moves[k].link;
+    } else {
+      prefix = moves.slice(0, k); node = moves[k].from; inLink = k > 0 ? moves[k - 1].link : -1;
+      t = Math.max(tN, k === 0 ? plan.dep : moves[k - 1].t1);
+    }
+    const conflict = occ ? { occupancy: occ, penalty: opts.penalty ?? 15, sepMin: opts.sepMin ?? 5, hard: false, cls: vsc.hazClass } : null;
+    let nm = planFrom(net, vsc, node, t, inLink, { closures: [c], conflict });
+    if (nm) return { route: rebuildRoute(plan.dep, prefix.concat(nm)), event: (vsc.mode === 'auto' ? '원격관제 재경로(ODD 내)' : '사전 통보 재경로') + ' @' + clock(t), mrm: false, replanAt: { node, t } };
+    // ODD 내 대안 없음 → (a) 현 위치 MRM 정차 후 개통 시 재탐색 vs (b) 통제지점 직전까지 진행 후 정차 중 빠른 쪽 선택
+    nm = planFrom(net, vsc, node, c.t1, inLink, { conflict }) || [];
+    const a = { route: rebuildRoute(plan.dep, prefix.concat(nm)), event: 'MRM 즉시 정차 → 개통 후 원격 재출발', mrm: true, holdAt: { node, t0: t, t1: c.t1 } };
+    const b = respondIndividual(net, vsc, plan, c, 0);
+    if (b.route.arr < a.route.arr) { b.event = '센터 지시: 통제지점 앞까지 진행 후 MRM 대기'; b.mrm = true; return b; }
+    return a;
+  }
+  function incidentExposure(net, routes, c, radius) {
+    const e = net.edges[c.edge], A = net.nodes[e.a], B = net.nodes[e.b];
+    const cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
+    let mins = 0;
+    for (const r of routes) for (let t = c.t0; t < c.t1; t++) {
+      const p = routePos(net, r, t + 0.5);
+      if (p && Math.hypot(p.x - cx, p.y - cy) <= radius) mins++;
+    }
+    return mins;
+  }
+  function runIncident(net, base, fleet, opts = {}) {
+    const { edge, inc } = incidentEdge(net, opts.incident || 'hangang');
+    const c = { edge, t0: opts.t0 ?? 20, t1: (opts.t0 ?? 20) + (opts.duration ?? 60) };
+    const tN = c.t0 + (opts.notify ?? 1);
+    const plan = runFleet(net, base, fleet, { coordinated: true, K: opts.K ?? 40 });
+    const vscs = fleet.map((v) => normalizeScenario(net, Object.assign({}, base, { origin: v.o, dest: v.d, dtw: [v.dep, v.dep], hazClass: v.cls, mode: v.mode || 'manned' })));
+    const plans = plan.vehicles.map((o) => (o.pick ? o.pick.route : null));
+    const strategies = {};
+    for (const key of ['individual', 'center']) {
+      const occ = makeOccupancy();
+      const out = fleet.map((v, i) => {
+        if (!plans[i]) return null;
+        const r = key === 'individual' ? respondIndividual(net, vscs[i], plans[i], c, opts.queueMin ?? 10) : respondCenter(net, vscs[i], plans[i], c, tN, occ, opts);
+        occupyRoute(occ, net, r.route, v.id, v.cls);
+        return Object.assign(r, { attr: evaluateRoute(net, vscs[i], r.route), delay: r.route.arr - plans[i].arr });
+      });
+      const routes = out.filter(Boolean).map((o) => o.route);
+      const contacts = evaluateContacts(net, fleet, out.map((o) => (o ? o.route : null)), opts.sepMin ?? 5);
+      strategies[key] = {
+        vehicles: out, contacts,
+        totals: {
+          time: out.reduce((s, o) => s + (o ? o.attr.time : 0), 0),
+          delay: out.reduce((s, o) => s + (o ? o.delay : 0), 0),
+          risk: out.reduce((s, o) => s + (o ? o.attr.risk : 0), 0),
+          won: out.reduce((s, o) => s + (o ? o.attr.won : 0), 0),
+          affected: out.filter((o) => o && o.event !== '영향 없음').length,
+          mrm: out.filter((o) => o && o.mrm).length,
+          nearMin: incidentExposure(net, routes, c, opts.radius ?? 2.0),
+          contacts: contacts.length,
+          severe: contacts.filter((x) => x.factor >= 1).length,
+        },
+      };
+    }
+    const planTotals = { time: plans.reduce((s, r) => s + (r ? r.arr - r.dep : 0), 0) };
+    return { incident: inc, closure: c, notifyAt: tN, plan, plans, strategies, planTotals };
+  }
+
+  // ② ODD 확대: 유인 경로 이용도가 높은 노선부터 ODD로 지정해 가며 L4 성능 변화 추적
+  function rankOddCandidates(net, base) {
+    const man = solve(net, Object.assign({}, base, { mode: 'manned', K: 150, oddExtra: [] }));
+    const use = new Map(), len = new Map();
+    for (const e of net.edges) len.set(e.road, (len.get(e.road) || 0) + Math.hypot(net.nodes[e.a].x - net.nodes[e.b].x, net.nodes[e.a].y - net.nodes[e.b].y));
+    man.paths.forEach((p, i) => { for (const m of p.route.moves) { const l = net.links[m.link]; use.set(l.road, (use.get(l.road) || 0) + l.len / (1 + i / 30)); } });
+    const roads = [...len.keys()].filter((r) => !ODD_ALWAYS.has(r));
+    roads.sort((a, b) => (use.get(b) || 0) - (use.get(a) || 0) || len.get(b) - len.get(a));
+    const total = [...len.values()].reduce((s, x) => s + x, 0);
+    const baseKm = [...len.entries()].filter(([r]) => ODD_ALWAYS.has(r)).reduce((s, [, x]) => s + x, 0);
+    return { roads, len, total, baseKm, manned: minZ(man.ndp) };
+  }
+  function oddExpansion(net, base, opts = {}) {
+    const rk = rankOddCandidates(net, base);
+    const levels = [];
+    const ns = [0, 1, 2, 3, 4, 6, 8, 12, 16, 20, rk.roads.length].filter((n, i, a) => n <= rk.roads.length && a.indexOf(n) === i);
+    for (let li = 0; li < ns.length; li++) {
+      const n = ns[li], prevN = li ? ns[li - 1] : 0;
+      const extra = rk.roads.slice(0, n);
+      const km = rk.baseKm + extra.reduce((s, r) => s + rk.len.get(r), 0);
+      const sc = Object.assign({}, base, { oddExtra: extra, K: 30 });
+      const auto = solve(net, Object.assign({}, sc, { mode: 'auto' }));
+      const mixed = solve(net, Object.assign({}, sc, { mode: 'mixed', K: 60 }));
+      const a = minZ(auto.ndp), x = minZ(mixed.ndp);
+      levels.push({ n, added: extra.slice(prevN), extra, coverage: km / rk.total,
+        auto: a ? { time: a.attr.time, risk: a.attr.risk, won: a.attr.won, Z: a.attr.Z, found: auto.stats.found, roads: a.attr.roads, route: a.route } : null,
+        mixed: x ? { time: x.attr.time, risk: x.attr.risk, won: x.attr.won, Z: x.attr.Z } : null });
+    }
+    const m = rk.manned.attr;
+    const tol = opts.tol ?? 0.05;
+    const be = levels.find((l) => l.auto && l.auto.time <= m.time * (1 + tol));
+    return { manned: { time: m.time, risk: m.risk, won: m.won, Z: m.Z }, levels, breakeven: be || null, ranking: rk.roads, tol };
+  }
+  function oddRoadsForCoverage(net, base, target) {
+    const rk = rankOddCandidates(net, base);
+    let km = rk.baseKm; const out = [];
+    for (const r of rk.roads) { if (km / rk.total >= target) break; out.push(r); km += rk.len.get(r); }
+    return { roads: out, coverage: km / rk.total };
+  }
+
+  // ③ 혼합 차량단 통합 배정: 효율성(시간·비용) vs 안전성(위험·상충)
+  function integratedStrategies(net, base, opts = {}) {
+    const mixed = presetMixedFleet(net), manned = mixed.map((v) => Object.assign({}, v, { mode: 'manned' }));
+    const odd = oddRoadsForCoverage(net, base, opts.coverage ?? 0.5);
+    const runs = [
+      { id: 'S1', name: '전원 유인 · 개별 탐색 (현행)', fleet: manned, coordinated: false, base },
+      { id: 'S2', name: '전원 유인 · 센터 조정', fleet: manned, coordinated: true, base },
+      { id: 'S3', name: '혼합(L4 2대) · 센터 조정', fleet: mixed, coordinated: true, base },
+      { id: 'S4', name: `혼합 · 센터 조정 + ODD ${Math.round(odd.coverage * 100)}%`, fleet: mixed, coordinated: true, base: Object.assign({}, base, { oddExtra: odd.roads }) },
+    ];
+    return { oddRoads: odd.roads, oddCoverage: odd.coverage, runs: runs.map((r) => {
+      const res = runFleet(net, r.base, r.fleet, { coordinated: r.coordinated, K: opts.K ?? 50 });
+      return Object.assign({}, r, { res, totals: res.totals });
+    }) };
+  }
+
+  // ④ 이해관계자별 가중치: 같은 NDP 집합에서 누구의 관점으로 고르느냐
+  const STAKEHOLDERS = [
+    { id: 'paper',   name: '논문 기준',          w: [0.3, 0.4, 0.3] },
+    { id: 'carrier', name: '운송업자(효율 중시)', w: [0.1, 0.7, 0.2] },
+    { id: 'center',  name: '관리센터(안전 중시)', w: [0.6, 0.2, 0.2] },
+    { id: 'citizen', name: '지역주민(노출 최소)', w: [0.85, 0.1, 0.05] },
+  ];
+  function stakeholderChoice(net, base) {
+    const res = solve(net, Object.assign({}, base, { K: 300 }));
+    return { res, picks: STAKEHOLDERS.map((s) => {
+      const score = (p) => s.w[0] * p.attr.exposure + s.w[1] * p.attr.time + s.w[2] * p.attr.changes;
+      const p = res.ndp.reduce((b, q) => (!b || score(q) < score(b) ? q : b), null);
+      return { s, p, score: score(p) };
+    }) };
+  }
+
   return {
     HAZMAT, MODES, CBD, clock, START_HOUR,
     buildNetwork, defaultScenario, normalizeScenario, solve, bestBy, classifyNDP, dominates,
-    runFleet, presetFleet, compareModes, evaluateRoute, linkExposure, densityAt, residentField, floatingField,
+    runFleet, presetFleet, compareModes, presetMixedFleet, INCIDENTS, incidentEdge, runIncident, routePos, oddExpansion, oddRoadsForCoverage, integratedStrategies, STAKEHOLDERS, stakeholderChoice, ODD_ALWAYS, evaluateRoute, linkExposure, densityAt, residentField, floatingField,
     residentShare, floatingShare, inCBD, oddAllowed, regulated, travelTime, selfTest, conflictFactor,
   };
 });

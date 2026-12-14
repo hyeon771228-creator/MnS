@@ -14,7 +14,7 @@
     font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; font-size: 13px; }
   header { height: 56px; display: flex; align-items: center; gap: 18px; padding: 0 16px; border-bottom: 1px solid var(--line);
     background: linear-gradient(90deg, #0f1a30, #0b1220); }
-  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  header h1 { font-size: 15px; flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; }
   header h1 small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
   nav { display: flex; gap: 4px; flex-wrap: wrap; }
   nav button { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 7px 11px; border-radius: 6px; cursor: pointer; font: inherit; }
@@ -103,14 +103,15 @@
 </head>
 <body>
 <header>
-  <h1>HAZMAT-TSN 위험물 운송차량 다목적 경로·스케줄 관리 시뮬레이터
-    <small>재현 논문: 신성일(2007), 「위험물 운송차량의 다목적 경로 및 스케줄 관리 방안」, 대한교통학회지 25(5) · 시간-공간 네트워크 + 유입링크기반 K경로 + 비지배경로</small></h1>
+  <h1>HAZMAT-TSN 위험물 운송 경로·스케줄 3D 시뮬레이터
+    <small>신성일(2007) 재현 · 시간-공간 네트워크 + 유입링크기반 K경로 + 비지배경로 → 자율주행 통합운송관리센터 확장</small></h1>
   <nav id="tabs">
     <button data-tab="t1" class="active">① 논문 재현</button>
-    <button data-tab="t2">② 확장 E1 품목·유동인구</button>
-    <button data-tab="t3">③ 확장 E2 다차량 상충</button>
-    <button data-tab="t4">④ 확장 E3 자율주행 ODD</button>
-    <button data-tab="t5">⑤ 실험·검증</button>
+    <button data-tab="t2">② E1 품목·유동인구</button>
+    <button data-tab="t3">③ E2 다차량 상충</button>
+    <button data-tab="t4">④ E3 자율주행 ODD</button>
+    <button data-tab="t7" style="color:#ffd54f">⑤ ★통합운송관리센터</button>
+    <button data-tab="t5">⑥ 실험·검증</button>
     <button data-tab="t6">모델 설명</button>
   </nav>
 </header>
@@ -176,6 +177,28 @@
     <button class="run" id="btnSolve4">▶ 선택 모드로 탐색</button>
     <button class="run alt" id="btnModes">유인 · 혼합 · L4 비교 실행</button>
     <table class="kv" id="modeTbl"></table>
+  </div>
+  <!-- ============ T7 통합운송관리센터 ============ -->
+  <div class="pane" data-pane="t7">
+    <h2>본 논문 아이디어 — 자율주행 위험물 화물차 통합운송관리센터</h2>
+    <p class="note">연구계획 「위험물·유해화학물질·고압가스 운송 분야의 자율주행 화물차 도입을 위한 통합운송관리체계 구축방안」을 신성일(2007)의 시간-공간 네트워크 위에 구현했습니다. 차량 5대 중 <b>V2(LPG)·V4(과산화수소)는 L4 자율주행</b>이고 나머지는 유인입니다. 관리센터는 <b>사전 배정 → 실시간 대응 → 인프라(ODD) 정책</b>을 하나의 모델로 다룹니다.</p>
+    <h3>① 실시간 사고 대응 (동적 재탐색 · MRM)</h3>
+    <div class="row"><label>사고 지점</label><select id="incSel"></select></div>
+    <div class="row"><label>발생 시각</label><input type="time" id="inc0" value="07:20" step="60"></div>
+    <div class="row"><label>통제 시간(분)</label><input type="number" id="incDur" value="60" min="5" max="180"></div>
+    <div class="row"><label>센터 통보지연(분)</label><input type="number" id="incNotify" value="1" min="0" max="30"></div>
+    <div class="row"><label>현장 정체(분)</label><input type="number" id="incQueue" value="10" min="0" max="60"></div>
+    <button class="run" id="btnInc">▶ 사고 대응 시뮬레이션</button>
+    <div class="row"><label>3D 표시</label><div class="seg"><label><input type="radio" name="incView" value="plan"><span>사전계획</span></label><label><input type="radio" name="incView" value="individual"><span>현행</span></label><label><input type="radio" name="incView" value="center" checked><span>센터</span></label></div></div>
+    <h3>② ODD 확대 정책 평가</h3>
+    <button class="run alt" id="btnOddX">ODD 노선 단계별 확대 분석</button>
+    <div class="row"><label>3D 확대 단계</label><input type="range" id="oddLv" min="0" max="0" value="0" disabled><span id="oddLvV">-</span></div>
+    <h3>③ 혼합 차량단 통합 배정</h3>
+    <div class="row"><label>S4 ODD 목표(%)</label><input type="number" id="oddTarget" value="50" min="30" max="100" step="5"></div>
+    <button class="run alt" id="btnInteg">S1~S4 전략 비교 (효율성 vs 안전성)</button>
+    <h3>④ 이해관계자별 경로 선택</h3>
+    <button class="run alt" id="btnStake">운송업자 · 관리센터 · 주민 관점 비교</button>
+    <p class="note">현장 정체·통보지연·자율주행 위험계수·ODD 노선은 <b>가정값</b>입니다. 사고 대응은 시간-공간 네트워크에서 <b>현재 상태(노드, 시각, 유입링크)</b>를 새 출발점으로 삼아 다시 탐색합니다. 논문 연구목적 1번 “긴급 상황에 따른 실시간 경로변경”을 구현한 것입니다.</p>
   </div>
   <!-- ============ T5 ============ -->
   <div class="pane" data-pane="t5">
@@ -378,7 +401,7 @@ function refreshEnv(force) {
 /* ---------- roads */
 let roadLines;
 function buildRoads() {
-  groups.roads.clear(); groups.odd.clear();
+  groups.roads.clear();
   const pos = [], col = [];
   const sc = E.normalizeScenario(net, getScenario());
   for (const e of net.edges) {
@@ -393,13 +416,17 @@ function buildRoads() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   roadLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 }));
   groups.roads.add(roadLines);
-  // ODD overlay
+  buildOdd(new Set());
+}
+function buildOdd(extra) {
+  groups.odd.clear();
   for (const e of net.edges) {
     const l = net.links.find((x) => x.edge === e.id);
-    if (!l.odd) continue;
+    const ext = extra.has(e.road) && !l.odd;
+    if (!l.odd && !ext) continue;
     const a = nodeV(e.a, 0.09), b = nodeV(e.b, 0.09);
     const len = a.distanceTo(b);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, len), new THREE.MeshBasicMaterial({ color: l.odd === 'always' ? '#00e5ff' : '#80d8ff', transparent: true, opacity: l.odd === 'always' ? 0.75 : 0.4 }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, len), new THREE.MeshBasicMaterial({ color: ext ? '#b388ff' : l.odd === 'always' ? '#00e5ff' : '#80d8ff', transparent: true, opacity: ext ? 0.85 : l.odd === 'always' ? 0.75 : 0.4 }));
     m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); groups.odd.add(m);
   }
 }
@@ -587,12 +614,12 @@ function setView(v) {
   if (v === 'map') { camera.position.set(-4, 24, 24); controls.target.set(0, 0, 1); }
   if (v === 'top') { camera.position.set(0, 38, 0.01); controls.target.set(0, 0, 0); }
   if (st) { camera.position.set(-30, 24, 26); controls.target.set(0, 9, 0); }
-  updatePrism(); drawRoutes(); updateLegend();
+  updatePrism(); drawRoutes(); updateLegend(); if (S.incRes) drawIncident();
 }
 document.querySelectorAll('#viewBox button[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 $('btnLabels').addEventListener('click', () => { S.labels = !S.labels; groups.labels.visible = S.labels; });
 $('showOdd').addEventListener('change', updateOddVisibility);
-function updateOddVisibility() { groups.odd.visible = S.tab === 't4' && $('showOdd').checked; }
+function updateOddVisibility() { groups.odd.visible = (S.tab === 't4' && $('showOdd').checked) || S.tab === 't7'; if (S.tab !== 't7') buildOdd(new Set()); }
 
 function updateLegend() {
   const sc = getScenario();
@@ -633,6 +660,7 @@ function loop() {
   const t = performance.now(), dt = (t - lastT) / 1000; lastT = t;
   if (S.playing) { S.clock += dt * S.speed; if (S.clock > T_END) S.clock = 0; }
   refreshEnv(false); updateClockUI(); updateTrucks();
+  if (S.incRes) { const c = S.incRes.closure, on = S.clock >= c.t0 && S.clock < c.t1; groups.incident.children.forEach((m) => { if (m.userData.pulse) { m.visible = on; m.position.y = 1.4 + 0.25 * Math.sin(performance.now() / 200); } }); }
   controls.update(); renderer.render(scene, camera); labelRenderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -642,7 +670,13 @@ const R = $('results');
 const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
 const won = (x) => (x / 1000).toFixed(1) + '천원';
 function busy(on) { $('busy').classList.toggle('on', on); }
-async function compute(fn) { busy(true); await new Promise((r) => setTimeout(r, 40)); try { return fn(); } finally { busy(false); } }
+let runSeq = 0;
+async function compute(fn) { // 나중에 시작한 계산만 화면에 반영
+  const id = ++runSeq; clearExtras(); busy(true); await new Promise((r) => setTimeout(r, 40));
+  if (id !== runSeq) return new Promise(() => {});
+  let res; try { res = fn(); } finally { busy(false); }
+  return id === runSeq ? res : new Promise(() => {});
+}
 function table(headers, rows, opts = {}) {
   S.lastTable = { name: opts.name || 'result', headers, rows: rows.map((r) => r.cells || r) };
   const th = headers.map((h, i) => `<th class="${i === (opts.leftCol ?? -1) ? 'l' : ''}">${h}</th>`).join('');
@@ -979,7 +1013,12 @@ function renderAbout() {
   <p><b>E1 품목별·시간대별 위험도.</b> 노출반경(인화성 200m / LPG 500m / 독성가스 800m(FHWA)) × 심각도 가중치에 시간대별 유동인구를 더해 r<sub>a</sub>(t)를 동적으로 정의합니다. TSN에서는 링크마다 출발 시각이 정해져 있으므로 시간 종속 위험을 정확히 반영할 수 있습니다. (논문 한계 ①·③ 보완)</p>
   <p><b>E2 다차량 시공간 위험도 상충.</b> 관리센터가 신고 순서대로 차량을 배정하면서, 앞서 배정된 차량들의 (링크, 시간구간) 점유를 TSN 링크의 벌점(혼재계수 × 벌점, 또는 사용 금지)으로 반영합니다. 논문 그림 3의 “타 위험물 운송차량 위험도 상충” 개념을 알고리즘으로 구현한 것입니다.</p>
   <p><b>E3 자율주행 ODD.</b> 링크별 ODD(상시/비첨두)를 TSN 링크 생성 조건으로 넣어 L4 자율주행 화물차의 운행 가능 구간·시간대를 표현하고, 유인/L3/L4의 시간·위험·비용을 비교합니다.</p>
-  <h2>4. 3D 시각화</h2>
+  <h2>4. 본 논문 아이디어: 자율주행 위험물 화물차 통합운송관리센터 (⑤ 탭)</h2>
+  <p><b>① 실시간 사고 대응.</b> 사고 링크 e를 [t₀, t₁] 동안 TSN에서 제거합니다(closures). <i>현행</i>에서는 차량이 통제 지점에 도착해서야 인지합니다. 유인 차량은 현장 정체(가정 10분) 뒤 그 지점에서 재탐색하고, L4는 ODD 이탈로 MRM 정차한 뒤 개통을 기다립니다. <i>센터</i>는 통보 시각 t₀+δ에 영향 차량마다 현재 이동을 마친 상태 (노드, 시각, 유입링크)를 새 출발 상태로 삼아 K경로를 다시 탐색합니다. 이때 다른 차량의 시공간 점유를 반영하고, L4는 ODD 링크만 사용합니다. 대안이 없으면 즉시 MRM과 통제지점 앞 대기 가운데 빠른 쪽을 택합니다. 2차사고 노출은 통제 중 사고지점 2km 안에 머문 차량·분으로 측정합니다.</p>
+  <p><b>② ODD 확대 정책.</b> 유인 K경로에서 순위 가중 이용 연장이 큰 노선부터 ODD에 차례로 추가하고, 단계마다 L4·L3의 최소 Z NDP를 다시 구합니다. 손익분기는 L4 통행시간이 유인 대비 +5% 이내가 되는 첫 ODD 비율(연장 기준)입니다.</p>
+  <p><b>③ 혼합 차량단 통합 배정.</b> 5대 차량단을 S1(전원 유인·개별 탐색) / S2(유인·센터 순차 조정) / S3(V2·V4 L4·센터 조정) / S4(S3 + 정책 ODD 확대)로 비교합니다. 효율성은 시간·비용, 안전성은 위험·상충지수로 측정합니다.</p>
+  <p><b>④ 이해관계자 가중치.</b> 한 번의 K=300 탐색으로 얻은 NDP 집합을 운송업자(0.1/0.7/0.2)·관리센터(0.6/0.2/0.2)·주민(0.85/0.1/0.05) 가중치로 각각 다시 평가합니다.</p>
+  <h2>5. 3D 시각화</h2>
   <p><b>지도 뷰</b>: 인구밀도 히트맵과 밀도에 비례하는 건물 높이(유동인구를 켜면 시간에 따라 변함), 도심 규제구역(규제 시간에는 붉게 점멸), NDP 경로 튜브, 위험물 차량과 노출반경 원판(실제 축척)을 보여 줍니다.<br><b>시공간 큐브 뷰</b>: 세로축 = 시간. TSN 경로를 3D 궤적으로 보여 주며, 수직 구간은 대기, 기울기는 속도이고, 도심 통행규제는 빨간 시공간 기둥으로 나타납니다. 규제 시나리오의 경로가 기둥을 피해 가는 모습과 다차량 접촉 지점이 직관적으로 드러납니다.</p>
   </div>`;
   S.lastTable = null;
@@ -1005,6 +1044,226 @@ $('x2').addEventListener('click', x2); $('x3').addEventListener('click', x3); $(
 $('xTest').addEventListener('click', xTest);
 $('csv').addEventListener('click', exportCSV); $('png').addEventListener('click', exportPNG);
 document.querySelectorAll('input[name=reg], #stw0, #stw1, #wtwOn').forEach((el) => el.addEventListener('change', () => { updatePrism(); updateLegend(); }));
+
+
+/* ================================================================ E4 통합운송관리센터 */
+groups.incident = new THREE.Group(); groups.marks = new THREE.Group(); scene.add(groups.incident, groups.marks);
+for (const inc of E.INCIDENTS) $('incSel').insertAdjacentHTML('beforeend', `<option value="${inc.id}">${inc.name}</option>`);
+const MODE_TAG = (m) => (m === 'auto' ? '<span class="tag blue">L4</span>' : '<span class="tag">유인</span>');
+function clearExtras() { groups.incident.clear(); groups.marks.clear(); S.incRes = null; }
+function edgeMid(eid, h = 0) { const e = net.edges[eid]; return nodeV(e.a, h).add(nodeV(e.b, h)).multiplyScalar(0.5); }
+function drawIncident() {
+  groups.incident.clear(); groups.marks.clear();
+  const r = S.incRes; if (!r) return;
+  const c = r.closure, e = net.edges[c.edge];
+  const a = nodeV(e.a), b = nodeV(e.b), len = a.distanceTo(b), mid = edgeMid(c.edge);
+  if (S.view === 'st') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, (c.t1 - c.t0) * TS, len), new THREE.MeshBasicMaterial({ color: '#ff1744', transparent: true, opacity: 0.45 }));
+    box.position.copy(mid); box.position.y = (c.t0 + c.t1) / 2 * TS; box.lookAt(new THREE.Vector3(b.x, box.position.y, b.z)); groups.incident.add(box);
+  } else {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, len), new THREE.MeshBasicMaterial({ color: '#ff1744' }));
+    bar.position.copy(mid).setY(0.2); bar.lookAt(b.clone().setY(0.2)); groups.incident.add(bar);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.4, 4), new THREE.MeshStandardMaterial({ color: '#ff1744', emissive: '#b71c1c' }));
+    cone.position.copy(mid).setY(1.4); cone.rotation.x = Math.PI; cone.userData.pulse = true; groups.incident.add(cone);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.95, 2.0, 64), new THREE.MeshBasicMaterial({ color: '#ff5252', side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(mid).setY(0.08); groups.incident.add(ring);
+  }
+  const d = document.createElement('div'); d.className = 'lbl zone'; d.textContent = `사고·통제 ${E.clock(c.t0)}~${E.clock(c.t1)}`;
+  const o = new CSS2DObject(d); o.position.copy(mid).setY(S.view === 'st' ? c.t1 * TS + 0.6 : 2.4); groups.incident.add(o);
+  const view = document.querySelector('input[name=incView]:checked').value;
+  if (view !== 'plan') for (const v of r.strategies[view].vehicles) {
+    if (!v || !v.holdAt) continue;
+    const h = v.holdAt, p = nodeV(h.node);
+    const mk = S.view === 'st'
+      ? new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, Math.max(0.05, (h.t1 - h.t0) * TS), 12), new THREE.MeshBasicMaterial({ color: v.mrm ? '#00e5ff' : '#ffd740' }))
+      : new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.09, 8, 24), new THREE.MeshBasicMaterial({ color: v.mrm ? '#00e5ff' : '#ffd740' }));
+    if (S.view === 'st') mk.position.set(p.x, (h.t0 + h.t1) / 2 * TS, p.z); else { mk.rotation.x = Math.PI / 2; mk.position.set(p.x, 0.15, p.z); }
+    groups.marks.add(mk);
+  }
+}
+function incidentDraws() {
+  const r = S.incRes, fleet = E.presetMixedFleet(net);
+  const view = document.querySelector('input[name=incView]:checked').value;
+  const routes = view === 'plan' ? r.plans : r.strategies[view].vehicles.map((o) => (o ? o.route : null));
+  S.draws = []; const veh = [];
+  fleet.forEach((v, i) => {
+    if (!routes[i]) return;
+    const col = E.HAZMAT[v.cls].color;
+    if (view !== 'plan' && routes[i] !== r.plans[i]) S.draws.push({ route: r.plans[i], color: '#7d8aa3', highlight: false });
+    S.draws.push({ route: routes[i], color: col, highlight: true });
+    veh.push({ route: routes[i], color: v.mode === 'auto' ? '#00e5ff' : col, buffer: E.HAZMAT[v.cls].buffer, label: v.id + (v.mode === 'auto' ? '·L4' : '') });
+  });
+  S.contacts = []; setVehicles(veh); drawRoutes(); drawIncident();
+}
+async function runIncidentUI() {
+  const opts = { incident: $('incSel').value, t0: tmin('inc0'), duration: num('incDur'), notify: num('incNotify'), queueMin: num('incQueue') };
+  const r = await compute(() => E.runIncident(net, getScenario({ K: 40 }), E.presetMixedFleet(net), opts));
+  S.incRes = r; renderIncident(); S.clock = Math.max(0, r.closure.t0 - 15); incidentDraws();
+}
+function renderIncident() {
+  const r = S.incRes, A = r.strategies.individual.totals, Bc = r.strategies.center.totals, fleet = E.presetMixedFleet(net);
+  const pct = (a, b) => (a === 0 ? (b === 0 ? '0%' : '+' + b) : ((b - a) / a * 100).toFixed(0) + '%');
+  const rows = [
+    ['사전계획(사고 없음)', r.planTotals.time, 0, '-', '-', '-', '-', '-'],
+    ['현행: 개별 인지', A.time, A.delay, A.affected, A.mrm, A.nearMin, A.contacts + ' / ' + A.severe, won(A.won)],
+    ['통합관리센터 실시간 대응', Bc.time, Bc.delay, Bc.affected, Bc.mrm, Bc.nearMin, Bc.contacts + ' / ' + Bc.severe, won(Bc.won)],
+  ];
+  const vrows = fleet.map((v, i) => {
+    const a = r.strategies.individual.vehicles[i], b = r.strategies.center.vehicles[i];
+    return { cells: [v.id, v.mode, a ? a.delay : '-', b ? b.delay : '-', b ? b.event : '-'], html: { 0: `<span class="sw" style="background:${E.HAZMAT[v.cls].color}"></span>${v.id} ${E.HAZMAT[v.cls].un}`, 1: MODE_TAG(v.mode), 4: `<small>현행: ${a ? a.event : '-'}<br><b>센터: ${b ? b.event : '-'}</b></small>` } };
+  });
+  R.innerHTML = `<h2>① 실시간 사고 대응 — ${r.incident.name}</h2>
+    <p class="note">통제 ${E.clock(r.closure.t0)}~${E.clock(r.closure.t1)} · 센터 통보 ${E.clock(r.notifyAt)} · 현장 정체 가정 ${num('incQueue')}분 · 차량 5대(L4 2대)는 센터 조정으로 사전 배정된 상태</p>
+    <div class="cards">
+      <div class="card"><div class="v" style="color:var(--ok)">${pct(A.delay, Bc.delay)}</div><div class="k">총 지연시간 (현행→센터)</div></div>
+      <div class="card"><div class="v" style="color:var(--ok)">${pct(A.nearMin, Bc.nearMin)}</div><div class="k">사고지점 2km 내 체류 (2차사고 노출)</div></div>
+      <div class="card"><div class="v">${Bc.mrm}</div><div class="k">MRM 발동 (L4 안전정차)</div></div>
+    </div>
+    ${table(['대응 방식', '총 시간(분)', '총 지연(분)', '영향 차량', 'MRM', '사고지점 체류(차량·분)', '접촉/혼재금지', '총 비용'], rows, { name: 'incident_response' })}
+    <h3>차량별 대응 (지연: 현행 / 센터)</h3>
+    ${table(['차량', '모드', '지연(현행)', '지연(센터)', '대응 내용'], vrows, { leftCol: 4 })}
+    <p class="note">현행은 운전자나 차량이 통제 지점에 도착해서야 사고를 알아차립니다. 그래서 유인 차량은 정체에 갇혔다가 우회하고, L4는 ODD 이탈로 MRM 정차합니다. 통합관리센터는 사고 접수 즉시 영향 차량 전체를 <b>현재 위치·시각</b>에서 시간-공간 네트워크로 다시 탐색하고, 다른 차량의 점유를 반영해 L4에는 ODD 안의 원격 재경로를 지시합니다. 사고 순간 이미 사고 링크 위에 있던 차량은 어느 방식으로도 구제할 수 없습니다. 3D 회색 선은 사전계획, 노란 고리는 정체 지점, 청록 고리는 MRM 정차 지점입니다.</p>`;
+}
+document.querySelectorAll('input[name=incView]').forEach((x) => x.addEventListener('change', () => S.incRes && incidentDraws()));
+
+/* ---------- ② ODD expansion */
+function lineChart(canvas, xs, series, opt) {
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+  const P = { l: 46, r: 12, t: 22, b: 32 };
+  const all = series.flatMap((s) => s.ys.filter((v) => v != null));
+  const y0 = Math.min(...all) * 0.9, y1 = Math.max(...all) * 1.05, x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const X = (v) => P.l + (v - x0) / (x1 - x0 || 1) * (W - P.l - P.r), Y = (v) => H - P.b - (v - y0) / (y1 - y0 || 1) * (H - P.t - P.b);
+  ctx.font = '10.5px sans-serif'; ctx.strokeStyle = '#24324f'; ctx.fillStyle = '#8b9bb8';
+  for (let i = 0; i <= 4; i++) { const yv = y0 + (y1 - y0) * i / 4; ctx.beginPath(); ctx.moveTo(P.l, Y(yv)); ctx.lineTo(W - P.r, Y(yv)); ctx.stroke(); ctx.fillText(yv.toFixed(0), 4, Y(yv) + 3); }
+  xs.forEach((x) => ctx.fillText(Math.round(x) + '%', X(x) - 9, H - P.b + 13));
+  ctx.fillText(opt.xlabel, W - 120, H - 4); ctx.fillText(opt.ylabel, P.l, 12);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = 2; ctx.setLineDash(s.dash ? [5, 4] : []);
+    ctx.beginPath(); let st = false;
+    s.ys.forEach((v, i) => { if (v == null) return; if (!st) { ctx.moveTo(X(xs[i]), Y(v)); st = true; } else ctx.lineTo(X(xs[i]), Y(v)); });
+    ctx.stroke(); ctx.setLineDash([]);
+    s.ys.forEach((v, i) => { if (v != null && !s.dash) { ctx.beginPath(); ctx.arc(X(xs[i]), Y(v), 3, 0, 7); ctx.fill(); } });
+    ctx.fillText('● ' + s.name, P.l + 8 + si * 92, P.t - 6);
+  });
+  ctx.lineWidth = 1;
+}
+async function runOddX() {
+  const r = await compute(() => E.oddExpansion(net, getScenario({ mode: 'manned' })));
+  S.oddX = r;
+  const lv = $('oddLv'); lv.max = r.levels.length - 1; lv.disabled = false;
+  lv.value = r.breakeven ? r.levels.indexOf(r.breakeven) : 0;
+  renderOddX(); showOddLevel();
+}
+function renderOddX() {
+  const r = S.oddX, m = r.manned, be = r.breakeven;
+  const rows = r.levels.map((l) => ({
+    cells: [(l.coverage * 100).toFixed(0) + '%', l.added.join(', ') || '(기존 ODD)', l.auto ? l.auto.found : 0, l.auto ? l.auto.time : '-', l.auto ? l.auto.risk : '-', l.auto ? won(l.auto.won) : '-', l.mixed ? l.mixed.time : '-', l.mixed ? l.mixed.risk : '-'],
+    cls: l === be ? 'sel' : '',
+  }));
+  R.innerHTML = `<h2>② ODD 확대 정책 평가 — L4 자율주행 손익분기</h2>
+    <div class="cards">
+      <div class="card"><div class="v">${m.time}분</div><div class="k">유인 기준 시간 (위험 ${m.risk}, ${won(m.won)})</div></div>
+      <div class="card"><div class="v" style="color:var(--amber)">${be ? (be.coverage * 100).toFixed(0) + '%' : '미달'}</div><div class="k">L4가 유인 시간 +${Math.round(r.tol * 100)}% 이내가 되는 ODD 비율</div></div>
+      <div class="card"><div class="v" style="color:var(--ok)">${be ? ((be.auto.risk - m.risk) / m.risk * 100).toFixed(0) + '% / ' + ((be.auto.won - m.won) / m.won * 100).toFixed(0) + '%' : '-'}</div><div class="k">그 시점 L4 위험 / 비용 (유인 대비)</div></div>
+    </div>
+    <canvas class="chart" id="oddChart" style="height:200px"></canvas>
+    <canvas class="chart" id="oddChart2" style="height:170px;margin-top:6px"></canvas>
+    ${table(['ODD 비율(km)', '추가 지정 노선', 'L4 탐색경로', 'L4 시간', 'L4 위험', 'L4 비용', 'L3 시간', 'L3 위험'], rows, { name: 'odd_expansion', leftCol: 1 })}
+    <p class="note">유인 차량의 상위 경로에서 많이 쓰이는 노선부터 차례로 ODD(자율주행 운행가능구역)로 지정해 가며 L4·L3 성능을 다시 계산했습니다. ${be ? `<b>${be.extra.slice(-2).join('·')}</b> 등 핵심 관통축 몇 개만 ODD로 지정해도(전체 연장의 ${(be.coverage * 100).toFixed(0)}%) L4가 유인과 같은 시간에 도착하면서 위험과 비용이 크게 줄어듭니다.` : ''} 정책적으로는 ODD를 전면 확대하기보다 <b>위험물 핵심 회랑부터 지정</b>하는 것이 효율적이라는 시사점을 얻을 수 있습니다. 왼쪽 슬라이더로 단계별 ODD 노선(보라색 = 정책 확대)과 L4 경로를 3D로 볼 수 있습니다.</p>`;
+  const xs = r.levels.map((l) => l.coverage * 100);
+  requestAnimationFrame(() => {
+    lineChart($('oddChart'), xs, [
+      { name: 'L4 시간', color: '#00e5ff', ys: r.levels.map((l) => (l.auto ? l.auto.time : null)) },
+      { name: 'L3 시간', color: '#ffd54f', ys: r.levels.map((l) => (l.mixed ? l.mixed.time : null)) },
+      { name: '유인 시간', color: '#ff8f00', dash: true, ys: r.levels.map(() => m.time) },
+    ], { xlabel: 'ODD 비율(연장) →', ylabel: '통행시간(분)' });
+    lineChart($('oddChart2'), xs, [
+      { name: 'L4 위험%', color: '#ab47bc', ys: r.levels.map((l) => (l.auto ? l.auto.risk / m.risk * 100 : null)) },
+      { name: 'L4 비용%', color: '#66bb6a', ys: r.levels.map((l) => (l.auto ? l.auto.won / m.won * 100 : null)) },
+      { name: '유인=100', color: '#ff8f00', dash: true, ys: r.levels.map(() => 100) },
+    ], { xlabel: 'ODD 비율(연장) →', ylabel: '유인 대비(%)' });
+  });
+}
+function showOddLevel() {
+  const l = S.oddX.levels[+$('oddLv').value];
+  $('oddLvV').textContent = (l.coverage * 100).toFixed(0) + '%';
+  buildOdd(new Set(l.extra)); groups.odd.visible = true;
+  S.contacts = [];
+  if (l.auto) {
+    S.draws = [{ route: l.auto.route, color: '#00e5ff', highlight: true }];
+    setVehicles([{ route: l.auto.route, color: '#00e5ff', buffer: 0.2, label: 'L4 · ODD ' + (l.coverage * 100).toFixed(0) + '%' }]);
+  } else { S.draws = []; setVehicles([]); }
+  S.clock = 0; drawRoutes();
+}
+$('oddLv').addEventListener('input', () => S.oddX && showOddLevel());
+
+/* ---------- ③ integrated strategies */
+async function runInteg() {
+  const r = await compute(() => E.integratedStrategies(net, getScenario({ mode: 'manned' }), { coverage: num('oddTarget') / 100 }));
+  S.integ = r; S.integSel = 'S4'; renderInteg();
+}
+function renderInteg() {
+  const r = S.integ, base = r.runs[0].totals;
+  const rows = r.runs.map((x) => ({
+    cells: [x.id, x.name, x.totals.time, x.totals.dist, won(x.totals.won), x.totals.risk, x.totals.contacts, x.totals.severeContacts, x.totals.conflictIndex],
+    cls: 'click' + (x.id === S.integSel ? ' sel' : ''), attr: `data-s="${x.id}"`,
+  }));
+  const rel = r.runs.map((x) => [x.id, ((x.totals.time - base.time) / base.time * 100).toFixed(0) + '%', ((x.totals.won - base.won) / base.won * 100).toFixed(0) + '%', ((x.totals.risk - base.risk) / base.risk * 100).toFixed(0) + '%', ((x.totals.conflictIndex - base.conflictIndex) / base.conflictIndex * 100).toFixed(0) + '%']);
+  R.innerHTML = `<h2>③ 혼합 차량단 통합 배정 — 효율성 vs 안전성</h2>
+    ${table(['전략', '내용', '총시간', '총거리', '총비용', '총위험', '접촉', '혼재금지', '상충지수'], rows, { name: 'integrated_strategies', leftCol: 1 })}
+    <canvas class="chart" id="integChart" style="height:240px"></canvas>
+    <h3>S1(현행) 대비 변화</h3>
+    ${table(['전략', '시간', '비용', '위험', '상충'], rel)}
+    <p class="note">S4의 정책 ODD 노선: ${r.oddRoads.join(', ') || '없음'} (연장 ${(r.oddCoverage * 100).toFixed(0)}%). <b>효율성</b> = 총 통행시간·운송비용, <b>안전성</b> = 노출 위험지수·다차량 상충지수로, 연구계획의 두 축에 대응합니다. 센터 조정(S2)은 상충을 크게 줄이는 대신 시간이 늘고, L4 도입(S3)은 위험과 비용을 줄이지만 ODD 제약 때문에 시간이 늘어납니다. ODD 확대(S4)는 그 시간 손실을 다시 줄여 줍니다. 행을 클릭하면 해당 전략의 차량 배정을 3D로 표시합니다.</p>`;
+  R.querySelectorAll('tr[data-s]').forEach((tr) => tr.addEventListener('click', () => { S.integSel = tr.dataset.s; renderInteg(); }));
+  requestAnimationFrame(() => drawIntegChart());
+  const run = r.runs.find((x) => x.id === S.integSel);
+  buildOdd(new Set(run.base.oddExtra || [])); groups.odd.visible = true;
+  S.contacts = run.res.contacts;
+  S.draws = run.res.vehicles.filter((o) => o.pick).map((o) => ({ route: o.pick.route, color: E.HAZMAT[o.vehicle.cls].color, highlight: true }));
+  setVehicles(run.res.vehicles.filter((o) => o.pick).map((o) => ({ route: o.pick.route, color: o.vehicle.mode === 'auto' ? '#00e5ff' : E.HAZMAT[o.vehicle.cls].color, buffer: E.HAZMAT[o.vehicle.cls].buffer, label: o.vehicle.id + (o.vehicle.mode === 'auto' ? '·L4' : '') })));
+  S.clock = 0; drawRoutes();
+}
+function drawIntegChart() {
+  const c = $('integChart'); if (!c) return;
+  const r = S.integ, dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  c.width = W * dpr; c.height = H * dpr; const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+  const P = { l: 50, r: 16, t: 20, b: 32 };
+  const xs = r.runs.map((x) => x.totals.won / 1000), ys = r.runs.map((x) => x.totals.risk);
+  const x0 = Math.min(...xs) * 0.95, x1 = Math.max(...xs) * 1.05, y0 = Math.min(...ys) * 0.9, y1 = Math.max(...ys) * 1.08;
+  const X = (v) => P.l + (v - x0) / (x1 - x0) * (W - P.l - P.r), Y = (v) => H - P.b - (v - y0) / (y1 - y0) * (H - P.t - P.b);
+  ctx.font = '10.5px sans-serif'; ctx.strokeStyle = '#24324f'; ctx.fillStyle = '#8b9bb8';
+  for (let i = 0; i <= 4; i++) { const yv = y0 + (y1 - y0) * i / 4, xv = x0 + (x1 - x0) * i / 4; ctx.beginPath(); ctx.moveTo(P.l, Y(yv)); ctx.lineTo(W - P.r, Y(yv)); ctx.stroke(); ctx.fillText(yv.toFixed(0), 6, Y(yv) + 3); ctx.fillText(xv.toFixed(0), X(xv) - 8, H - P.b + 13); }
+  ctx.fillText('총 운송비용(천원) → 효율성', W - 170, H - 4); ctx.fillText('↑ 총 위험지수 (안전성: 낮을수록 좋음)', P.l, 12);
+  const cols = ['#90a4ae', '#ff8f00', '#4fc3f7', '#69f0ae'];
+  r.runs.forEach((x, i) => {
+    const rad = 6 + Math.sqrt(x.totals.conflictIndex) * 2.2;
+    ctx.fillStyle = cols[i] + 'cc'; ctx.beginPath(); ctx.arc(X(xs[i]), Y(ys[i]), rad, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(`${x.id} (${x.totals.time}분)`, X(xs[i]) + rad + 3, Y(ys[i]) + 4);
+  });
+  ctx.fillStyle = '#8b9bb8'; ctx.fillText('원 크기 = 다차량 상충지수', W - 150, P.t + 4);
+}
+
+/* ---------- ④ stakeholders */
+async function runStake() {
+  const r = await compute(() => E.stakeholderChoice(net, getScenario()));
+  const cols = ['#ff8f00', '#ffd54f', '#4fc3f7', '#69f0ae'];
+  R.innerHTML = `<h2>④ 이해관계자별 가중치에 따른 경로 선택</h2>
+    ${table(['관점', 'θ₁/θ₂/θ₃', 'k', '평균노출', '시간', '변경', '도심'], r.picks.map((x, i) => ({ cells: [x.s.name, x.s.w.join('/'), x.p.k, f1(x.p.attr.exposure), x.p.attr.time, x.p.attr.changes, x.p.attr.zone ? '통과' : '우회'], html: { 0: `<span class="sw" style="background:${cols[i]}"></span>${x.s.name}` } })), { name: 'stakeholders', leftCol: 0 })}
+    <table class="kv"><tbody>${r.picks.map((x, i) => `<tr><td><span class="sw" style="background:${cols[i]}"></span>${x.s.name}</td><td>${x.p.attr.roads.join(' → ')}</td></tr>`).join('')}</tbody></table>
+    <p class="note">같은 NDP 집합(${r.res.ndp.length}개) 안에서도 누구의 가중치로 고르느냐에 따라 선택 경로가 달라집니다. 논문 한계 ④(임의 가중치)에 대해, 통합관리센터는 하나의 가중치를 고정하기보다 <b>NDP 대안 목록을 운송업자에게 제시하고 안전 하한(노출 상한)을 두는 방식</b>이 적절하다는 시사점을 얻을 수 있습니다. 논문 그림 3의 “복수 경로 제시” 절차와도 일치합니다.</p>`;
+  S.contacts = [];
+  S.draws = r.picks.map((x, i) => ({ route: x.p.route, color: cols[i], highlight: true }));
+  setVehicles(r.picks.map((x, i) => ({ route: x.p.route, color: cols[i], buffer: 0.2, label: x.s.name.split('(')[0] })));
+  S.clock = 0; drawRoutes();
+}
+$('btnInc').addEventListener('click', runIncidentUI);
+$('btnOddX').addEventListener('click', runOddX);
+$('btnInteg').addEventListener('click', runInteg);
+$('btnStake').addEventListener('click', runStake);
 
 /* ---------- boot */
 resize(); refreshEnv(true); setView('map'); updateOddVisibility(); loop();

@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAZMAT-TSN · 위험물 운송차량 다목적 경로·스케줄 관리 3D 시뮬레이터</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #111a2e; --panel2: #16223a; --line: #24324f; --text: #dbe4f3; --muted: #8b9bb8;
+    --accent: #4fc3f7; --warn: #ff5252; --ok: #66bb6a; --amber: #ffb300;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; font-size: 13px; }
+  header { height: 56px; display: flex; align-items: center; gap: 18px; padding: 0 16px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(90deg, #0f1a30, #0b1220); }
+  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  header h1 small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 7px 11px; border-radius: 6px; cursor: pointer; font: inherit; }
+  nav button.active { color: #fff; background: var(--panel2); border-color: var(--line); }
+  nav button:hover { color: #fff; }
+  main { display: grid; grid-template-columns: 330px 1fr 480px; height: calc(100% - 56px); }
+  aside { border-right: 1px solid var(--line); overflow-y: auto; padding: 12px 14px 40px; background: var(--panel); }
+  #results { border-left: 1px solid var(--line); overflow-y: auto; padding: 12px 14px 40px; background: var(--panel); }
+  #viewer { position: relative; overflow: hidden; }
+  #three { position: absolute; inset: 0; }
+  h2 { font-size: 13px; margin: 16px 0 8px; color: var(--accent); letter-spacing: .02em; }
+  h2:first-child { margin-top: 2px; }
+  h3 { font-size: 12.5px; margin: 14px 0 6px; color: #fff; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
+  .row label { flex: 0 0 112px; color: var(--muted); }
+  .row input[type=number], .row input[type=time], .row select { flex: 1; min-width: 0; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 5px; padding: 5px 6px; font: inherit; }
+  .row input[type=range] { flex: 1; }
+  .row .tilde { color: var(--muted); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: 1; }
+  .seg label { flex: 1; text-align: center; padding: 6px 4px; cursor: pointer; color: var(--muted); }
+  .seg input { display: none; }
+  .seg input:checked + span { color: #fff; }
+  .seg label:has(input:checked) { background: var(--panel2); color: #fff; }
+  .chk { display: flex; align-items: center; gap: 7px; margin: 6px 0; cursor: pointer; }
+  button.run { width: 100%; padding: 9px; margin: 6px 0; border-radius: 7px; border: 1px solid #2d6fa3; background: #134a75; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button.run:hover { background: #1a5d92; }
+  button.run.alt { background: transparent; border-color: var(--line); color: var(--text); font-weight: 500; }
+  button.run.alt:hover { background: var(--panel2); }
+  .note { color: var(--muted); font-size: 11.5px; line-height: 1.55; margin: 6px 0; }
+  .note b { color: var(--text); }
+  .pane { display: none; } .pane.active { display: block; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 8px; }
+  .card .v { font-size: 16px; font-weight: 700; color: #fff; }
+  .card .k { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin: 6px 0; }
+  th, td { padding: 4px 5px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+  td.l, th.l { text-align: left; white-space: normal; }
+  tr.sel td { background: #1d3557; }
+  tbody tr.click { cursor: pointer; } tbody tr.click:hover td { background: #172a46; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 9px; font-size: 10.5px; background: #24324f; color: var(--text); }
+  .tag.red { background: #5a1f27; color: #ffb4b4; } .tag.green { background: #1f4a2c; color: #b9f6ca; } .tag.blue { background: #1c3a5a; color: #b3e5fc; }
+  .seq { font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.9; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; word-break: break-all; }
+  .seq sup { color: var(--amber); font-size: 9px; }
+  canvas.chart { width: 100%; height: 250px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; display: block; }
+  /* viewer overlays */
+  .ov { position: absolute; z-index: 5; background: rgba(13, 21, 38, .86); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; backdrop-filter: blur(4px); }
+  #clockBox { left: 12px; top: 12px; display: flex; align-items: center; gap: 10px; }
+  #clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  #banFlag { font-size: 11px; padding: 3px 8px; border-radius: 10px; }
+  #viewBox { right: 12px; top: 12px; display: flex; gap: 4px; }
+  #viewBox button, #playBox button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; cursor: pointer; font: inherit; }
+  #viewBox button.active { background: #134a75; border-color: #2d6fa3; color: #fff; }
+  #playBox { left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  #playBox input[type=range] { flex: 1; }
+  #playBox select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px; }
+  #legend { right: 12px; bottom: 64px; font-size: 11px; width: 210px; line-height: 1.7; }
+  #legend .bar { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #0d1b3a, #1e5fa8, #2ec4b6, #f9d423, #ff4e50); margin: 3px 0 1px; }
+  #legend .ticks { display: flex; justify-content: space-between; color: var(--muted); }
+  #busy { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(5, 10, 20, .55); font-size: 15px; }
+  #busy.on { display: flex; }
+  #busy div { padding: 14px 20px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+  .lbl { font-size: 11px; color: #e8eefc; background: rgba(10, 18, 34, .78); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(120, 150, 200, .35); white-space: nowrap; }
+  .lbl.od { font-weight: 700; font-size: 12px; border-color: #fff; }
+  .lbl.dist { background: transparent; border: none; color: rgba(200, 215, 240, .55); font-size: 12px; }
+  .lbl.tick { background: transparent; border: none; color: #9fb3d9; font-size: 10.5px; }
+  .lbl.zone { color: #ffb4b4; border-color: #ff5252; }
+  .lbl.veh { font-size: 10px; padding: 1px 4px; }
+  #err { display: none; position: absolute; inset: 30% 20% auto; z-index: 30; background: #3a1420; border: 1px solid #ff5252; padding: 14px; border-radius: 9px; }
+  .about p, .about li { line-height: 1.65; color: #c9d4e8; }
+  .about code { background: var(--bg); padding: 1px 4px; border-radius: 3px; }
+  .kv td { text-align: left; white-space: normal; }
+  .kv td:first-child { color: var(--muted); width: 38%; }
+  @media (max-width: 1400px) { main { grid-template-columns: 300px 1fr 420px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="engine.js"></script>
+</head>
+<body>
+<header>
+  <h1>HAZMAT-TSN 위험물 운송차량 다목적 경로·스케줄 관리 시뮬레이터
+    <small>재현 논문: 신성일(2007), 「위험물 운송차량의 다목적 경로 및 스케줄 관리 방안」, 대한교통학회지 25(5) · 시간-공간 네트워크 + 유입링크기반 K경로 + 비지배경로</small></h1>
+  <nav id="tabs">
+    <button data-tab="t1" class="active">① 논문 재현</button>
+    <button data-tab="t2">② 확장 E1 품목·유동인구</button>
+    <button data-tab="t3">③ 확장 E2 다차량 상충</button>
+    <button data-tab="t4">④ 확장 E3 자율주행 ODD</button>
+    <button data-tab="t5">⑤ 실험·검증</button>
+    <button data-tab="t6">모델 설명</button>
+  </nav>
+</header>
+<main>
+<aside>
+  <!-- ============ T1 ============ -->
+  <div class="pane active" data-pane="t1">
+    <h2>시나리오 (논문 Ⅲ장 사례연구)</h2>
+    <div class="row"><label>도심 통행</label>
+      <div class="seg"><label><input type="radio" name="reg" value="off" checked><span>비규제</span></label><label><input type="radio" name="reg" value="on"><span>규제(STW)</span></label></div></div>
+    <div class="row"><label>규제 시간대</label><input type="time" id="stw0" value="07:30" step="60"><span class="tilde">~</span><input type="time" id="stw1" value="09:00" step="60"></div>
+    <h2>시간창 (Time Windows)</h2>
+    <div class="row"><label>DTW 출발시간창</label><input type="time" id="dtw0" value="07:00" step="60"><span class="tilde">~</span><input type="time" id="dtw1" value="07:00" step="60"></div>
+    <div class="row"><label>ATW 도착시간창</label><input type="time" id="atw0" value="07:00" step="60"><span class="tilde">~</span><input type="time" id="atw1" value="12:00" step="60"></div>
+    <div class="row"><label>OTW 최대 운행(분)</label><input type="number" id="otw" value="300" min="10" max="300"></div>
+    <label class="chk"><input type="checkbox" id="wtwOn"> WTW 허가지점 대기 허용 (초록 링 4곳)</label>
+    <div class="row"><label>대기 가능 시간</label><input type="time" id="wtw0" value="07:00" step="60"><span class="tilde">~</span><input type="time" id="wtw1" value="12:00" step="60"></div>
+    <div class="row"><label>대기비용(/분)</label><input type="number" id="wcost" value="0.1" step="0.05" min="0"></div>
+    <h2>다목적 탐색 파라미터</h2>
+    <div class="row"><label>θ₁ 위험·θ₂ 시간·θ₃ 변경</label><input type="number" id="w1" value="0.3" step="0.05"><input type="number" id="w2" value="0.4" step="0.05"><input type="number" id="w3" value="0.3" step="0.05"></div>
+    <div class="row"><label>K (탐색 경로 수)</label><input type="number" id="K" value="300" min="5" max="1000"></div>
+    <div class="row"><label>주행속도(km/h)</label><input type="number" id="speed" value="30" min="10" max="80"></div>
+    <div class="row"><label>NDP 판정 속성</label><select id="obj">
+      <option value="exposure,time,changes">평균노출·통행시간·경로변경 (논문)</option>
+      <option value="risk,time,changes">위험지수·통행시간·경로변경</option>
+      <option value="exposure,time">평균노출·통행시간 (2목적)</option>
+    </select></div>
+    <button class="run" id="btnSolve">▶ 경로·스케줄 탐색 실행</button>
+    <button class="run alt" id="btnCompareReg">비규제 vs 도심규제 비교 (논문 표2·표5)</button>
+    <p class="note">출발지 <b>금천(O)</b> → 도착지 <b>노원(D)</b>, 07:00~12:00, 1분 단위, 시속 30km(500m/분), θ=(0.3, 0.4, 0.3), K=300 — 논문 설정과 동일합니다. 네트워크는 서울 주간선도로망 규모(127노드·207링크)를 본뜬 <b>가상 데이터</b>이며 도로명은 가독성을 위한 가칭입니다.</p>
+  </div>
+  <!-- ============ T2 ============ -->
+  <div class="pane" data-pane="t2">
+    <h2>E1. 품목별 위험도 차등 + 동적 위험도</h2>
+    <p class="note">논문의 한계 ① 거주인구만 고려, ③ 노출반경 200m 고정을 보완합니다. 위험물 품목에 따라 <b>노출반경</b>과 <b>심각도</b>를 달리 두고, 시간대별 <b>유동인구</b>(출근으로 도심·강남 인구 증가)를 반영해 링크 위험도가 시간에 따라 변합니다. 시간-공간 네트워크라서 시각마다 다른 위험도를 링크에 그대로 넣을 수 있습니다.</p>
+    <div class="row"><label>위험물 품목</label><select id="haz"></select></div>
+    <div class="row"><label>노출반경</label><label class="chk" style="flex:0 0 auto"><input type="checkbox" id="bufAuto" checked>품목 기본값</label><input type="range" id="buf" min="0.1" max="1.0" step="0.05" value="0.2"><span id="bufV">0.20km</span></div>
+    <label class="chk"><input type="checkbox" id="dyn"> 시간대별 유동인구 반영 (동적 위험도)</label>
+    <label class="chk"><input type="checkbox" id="cong"> 첨두시 혼잡 반영 (도심·강남 07:30~09:30 속도 0.7배)</label>
+    <button class="run" id="btnSolve2">▶ 현재 설정으로 탐색</button>
+    <button class="run alt" id="btnClass">품목 5종 비교 실행</button>
+    <div id="hazInfo" class="note"></div>
+  </div>
+  <!-- ============ T3 ============ -->
+  <div class="pane" data-pane="t3">
+    <h2>E2. 다차량 시공간 위험도 상충</h2>
+    <p class="note">논문 그림 3의 관리센터는 “기 접수된 타 위험물 운송차량의 위험도 상충(복합작용 위험물)”을 고려하도록 되어 있지만, 논문의 알고리즘은 <b>차량 1대</b>만 다룹니다. 여기서는 신고 순서대로 앞서 배정된 차량들의 <b>(링크, 시각) 점유</b>를 시간-공간 네트워크의 링크 비용에 벌점으로 넣어 순차 배정합니다. 혼재금지 품목 쌍(예: 인화성↔산화성)에는 벌점을 크게 줍니다.</p>
+    <table id="fleetTbl"></table>
+    <div class="row"><label>이격 시간(분)</label><input type="number" id="sep" value="5" min="0" max="30"></div>
+    <div class="row"><label>상충 벌점</label><input type="number" id="pen" value="15" min="0" step="1"></div>
+    <label class="chk"><input type="checkbox" id="hard"> 강제 분리 (상충 링크 사용 금지)</label>
+    <button class="run" id="btnFleet">▶ 독립 탐색 vs 관리센터 조정 비교</button>
+    <div class="row"><label>3D 표시</label><div class="seg"><label><input type="radio" name="fleetView" value="ind"><span>독립 탐색</span></label><label><input type="radio" name="fleetView" value="coo" checked><span>센터 조정</span></label></div></div>
+  </div>
+  <!-- ============ T4 ============ -->
+  <div class="pane" data-pane="t4">
+    <h2>E3. 자율주행 ODD 제약</h2>
+    <p class="note">ODD(Operational Design Domain): 자율주행이 허용되는 <b>구간과 시간대</b>입니다. 청록색 도로가 상시 ODD 노선이고, 점선 하늘색은 <b>비첨두 시간에만</b> 쓸 수 있는 ODD 노선입니다. 운행 모드별로 위험계수·인건비·운행 가능 링크가 달라지며, 이 값들은 모두 가정값입니다.</p>
+    <div class="row"><label>운행 모드</label><select id="mode">
+      <option value="manned">유인 운전</option><option value="mixed">혼합(L3: ODD 구간 자율, 전환 2분)</option><option value="auto">L4 자율(ODD 한정)</option></select></div>
+    <div class="row"><label>비첨두ODD 제외</label><input type="time" id="odd0" value="07:30" step="60"><span class="tilde">~</span><input type="time" id="odd1" value="09:30" step="60"></div>
+    <label class="chk"><input type="checkbox" id="showOdd" checked> 지도에 ODD 노선 표시</label>
+    <button class="run" id="btnSolve4">▶ 선택 모드로 탐색</button>
+    <button class="run alt" id="btnModes">유인 · 혼합 · L4 비교 실행</button>
+    <table class="kv" id="modeTbl"></table>
+  </div>
+  <!-- ============ T5 ============ -->
+  <div class="pane" data-pane="t5">
+    <h2>실험 (보고서 (5) 실험 결과용)</h2>
+    <button class="run alt" id="x1">X1 · 비규제 vs 규제 (재현 비교)</button>
+    <button class="run alt" id="x2">X2 · 출발시각 스윕 07:00~09:30 (규제+대기)</button>
+    <button class="run alt" id="x3">X3 · 가중치 θ₁ 민감도</button>
+    <button class="run alt" id="x4">X4 · 노출반경 200 / 500 / 800m</button>
+    <button class="run alt" id="x5">X5 · 다차량 이격시간 민감도</button>
+    <h2>알고리즘 검증</h2>
+    <button class="run" id="xTest">✔ 자기검증 테스트 실행</button>
+    <h2>내보내기</h2>
+    <button class="run alt" id="csv">현재 결과표 CSV 저장</button>
+    <button class="run alt" id="png">3D 화면 PNG 저장 (보고서 부록용)</button>
+    <p class="note">모든 실험은 브라우저 안에서 같은 엔진(engine.js)으로 계산합니다. 같은 엔진을 Node로 돌리는 <code>run_experiments.js</code>로도 결과를 다시 만들 수 있습니다.</p>
+  </div>
+  <!-- ============ T6 ============ -->
+  <div class="pane" data-pane="t6">
+    <h2>구성</h2>
+    <p class="note"><b>engine.js</b> — 네트워크 생성, 시간-공간 네트워크 변형, K경로 탐색, NDP 분류, 확장 모델(E1~E3), 자기검증<br><b>index.html</b> — Three.js 3D 시각화(지도 뷰 / 시공간 큐브 뷰), 제어판, 결과 분석</p>
+    <p class="note">오른쪽 패널에 모델 설명과 가정값이 정리되어 있습니다.</p>
+  </div>
+</aside>
+
+<section id="viewer">
+  <div id="three"></div>
+  <div class="ov" id="clockBox"><div><div id="clock">07:00</div><div class="note" style="margin:0" id="clockSub">시뮬레이션 시각</div></div><span id="banFlag" class="tag">규제 없음</span></div>
+  <div class="ov" id="viewBox">
+    <button data-view="map" class="active">지도 뷰</button>
+    <button data-view="st">시공간 큐브 뷰</button>
+    <button data-view="top">평면</button>
+    <button id="btnLabels">라벨</button>
+  </div>
+  <div class="ov" id="legend"></div>
+  <div class="ov" id="playBox">
+    <button id="play">⏸</button>
+    <input type="range" id="scrub" min="0" max="300" step="0.5" value="0">
+    <select id="spd"><option value="2">2분/초</option><option value="5" selected>5분/초</option><option value="10">10분/초</option><option value="20">20분/초</option></select>
+  </div>
+  <div id="busy"><div>계산 중… 시간-공간 네트워크 확장 및 K경로 탐색</div></div>
+  <div id="err"></div>
+</section>
+
+<section id="results"></section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const E = window.HazmatEngine;
+const net = E.buildNetwork();
+const $ = (id) => document.getElementById(id);
+const T_END = 300;
+const PALETTE = ['#ff5252', '#4fc3f7', '#ffd54f', '#81c784', '#ba68c8', '#ff8a65', '#4dd0e1', '#aed581', '#f06292', '#90a4ae', '#ffb74d', '#7986cb', '#e57373', '#64b5f6', '#dce775', '#a1887f'];
+const MODE_COLOR = { manned: '#ff8f00', mixed: '#ffd54f', auto: '#00e5ff' };
+
+/* ================================================================ state */
+const S = {
+  tab: 't1', view: 'map', clock: 0, playing: true, speed: 5, labels: true,
+  res: null, sel: null, draws: [], vehicles: [], contacts: [], lastTable: null,
+  envKey: '', fleetRes: null,
+};
+
+/* ================================================================ inputs */
+const tmin = (id) => { const [h, m] = $(id).value.split(':').map(Number); return h * 60 + m - E.START_HOUR * 60; };
+const num = (id) => parseFloat($(id).value);
+function getScenario(extra) {
+  return Object.assign({
+    K: Math.round(num('K')), speed: num('speed'), weights: [num('w1'), num('w2'), num('w3')],
+    dtw: [tmin('dtw0'), tmin('dtw1')], atw: [tmin('atw0'), tmin('atw1')], otw: num('otw'),
+    stw: { enabled: document.querySelector('input[name=reg]:checked').value === 'on', window: [tmin('stw0'), tmin('stw1')] },
+    wtw: { enabled: $('wtwOn').checked, nodes: net.waitNodes, window: [tmin('wtw0'), tmin('wtw1')], costPerMin: num('wcost') },
+    objectives: $('obj').value.split(','),
+    hazClass: $('haz').value, bufferOverride: $('bufAuto').checked ? null : num('buf'),
+    dynamicPop: $('dyn').checked, congestion: $('cong').checked,
+    mode: $('mode').value, oddPeak: [tmin('odd0'), tmin('odd1')],
+  }, extra || {});
+}
+for (const h of Object.values(E.HAZMAT)) $('haz').insertAdjacentHTML('beforeend', `<option value="${h.id}">${h.name} ${h.un !== '-' ? '(' + h.un + ')' : ''}</option>`);
+function hazInfo() {
+  const h = E.HAZMAT[$('haz').value];
+  if ($('bufAuto').checked) $('buf').value = h.buffer;
+  $('bufV').textContent = (+$('buf').value).toFixed(2) + 'km';
+  $('hazInfo').innerHTML = `<b>${h.name}</b> ${h.un}<br>노출반경 ${h.buffer * 1000}m · 심각도 ${h.severity}<br><span style="color:${h.color}">■</span> 차량 색상`;
+}
+['haz', 'bufAuto', 'buf'].forEach((id) => $(id).addEventListener('input', () => { hazInfo(); refreshEnv(true); }));
+$('dyn').addEventListener('change', () => refreshEnv(true));
+hazInfo();
+
+/* ================================================================ three setup */
+const host = $('three');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.position = 'absolute';
+labelRenderer.domElement.style.inset = '0';
+labelRenderer.domElement.style.pointerEvents = 'none';
+host.appendChild(labelRenderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0a1222');
+scene.fog = new THREE.Fog('#0a1222', 60, 140);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.HemisphereLight('#bcd4ff', '#20283a', 1.1));
+const sun = new THREE.DirectionalLight('#ffffff', 1.4); sun.position.set(-20, 40, 25); scene.add(sun);
+
+const B = net.bounds;
+const CX = (B.x0 + B.x1) / 2, CY = (B.y0 + B.y1) / 2;
+const TS = 0.075; // 시공간 뷰: 1분 = 0.075 단위 (300분 = 22.5)
+const V = (x, y, h = 0) => new THREE.Vector3(x - CX, h, -(y - CY));
+const nodeV = (id, h = 0) => V(net.nodes[id].x, net.nodes[id].y, h);
+const GW = B.x1 - B.x0, GH = B.y1 - B.y0;
+
+const groups = {};
+for (const g of ['ground', 'city', 'roads', 'nodes', 'labels', 'zone', 'routes', 'trucks', 'st', 'contacts', 'odd'])
+  scene.add(groups[g] = new THREE.Group());
+
+/* ---------- colormap */
+const CMAP = [[0, '#0d1b3a'], [0.25, '#1e5fa8'], [0.5, '#2ec4b6'], [0.75, '#f9d423'], [1, '#ff4e50']].map(([p, c]) => [p, new THREE.Color(c)]);
+function cmap(v) {
+  v = Math.max(0, Math.min(1, v));
+  for (let i = 1; i < CMAP.length; i++) if (v <= CMAP[i][0]) {
+    const [p0, c0] = CMAP[i - 1], [p1, c1] = CMAP[i];
+    return c0.clone().lerp(c1, (v - p0) / (p1 - p0));
+  }
+  return CMAP[CMAP.length - 1][1].clone();
+}
+const DMAX = 40;
+
+/* ---------- ground heatmap */
+const hmCanvas = document.createElement('canvas'); hmCanvas.width = 256; hmCanvas.height = Math.round(256 * GH / GW);
+const hmTex = new THREE.CanvasTexture(hmCanvas); hmTex.colorSpace = THREE.SRGBColorSpace;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), new THREE.MeshBasicMaterial({ map: hmTex, transparent: true, opacity: 0.9 }));
+ground.rotation.x = -Math.PI / 2; groups.ground.add(ground);
+function paintHeatmap(t, dyn) {
+  const ctx = hmCanvas.getContext('2d');
+  const w = hmCanvas.width, h = hmCanvas.height, img = ctx.createImageData(w, h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = B.x0 + (i + 0.5) / w * GW, y = B.y1 - (j + 0.5) / h * GH;
+    let d = E.densityAt(x, y, t, dyn);
+    const river = Math.abs(y - net.riverY(x)) < net.riverHalf;
+    const c = river ? new THREE.Color('#123a6b') : cmap(d / DMAX).multiplyScalar(0.55);
+    const k = (j * w + i) * 4;
+    img.data[k] = c.r * 255; img.data[k + 1] = c.g * 255; img.data[k + 2] = c.b * 255; img.data[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0); hmTex.needsUpdate = true;
+}
+/* ---------- river ribbon */
+{
+  const N = 120, pos = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const x = B.x0 + (i / N) * GW, y = net.riverY(x);
+    pos.push(...V(x, y - net.riverHalf, 0.02).toArray(), ...V(x, y + net.riverHalf, 0.02).toArray());
+    if (i < N) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  groups.ground.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#1f6fbf', transparent: true, opacity: 0.75, side: THREE.DoubleSide })));
+}
+/* ---------- city blocks (height = population density) */
+const cells = [];
+for (let x = B.x0 + 0.6; x < B.x1 - 0.3; x += 0.75) for (let y = B.y0 + 0.6; y < B.y1 - 0.3; y += 0.75) {
+  if (Math.abs(y - net.riverY(x)) < net.riverHalf + 0.35) continue;
+  let nearRoad = false; // 도로 위에는 블록을 두지 않음
+  for (const e of net.edges) {
+    const A = net.nodes[e.a], Bn = net.nodes[e.b];
+    const vx = Bn.x - A.x, vy = Bn.y - A.y, L2 = vx * vx + vy * vy;
+    const s = Math.max(0, Math.min(1, ((x - A.x) * vx + (y - A.y) * vy) / L2));
+    if (Math.hypot(A.x + vx * s - x, A.y + vy * s - y) < 0.3) { nearRoad = true; break; }
+  }
+  if (!nearRoad) cells.push([x, y]);
+}
+const city = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 1, 0.42), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0.92 }), cells.length);
+groups.city.add(city);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+function paintCity(t, dyn) {
+  cells.forEach(([x, y], i) => {
+    const d = E.densityAt(x, y, t, dyn);
+    const h = 0.05 + d * 0.055;
+    _p.copy(V(x, y, h / 2)); _s.set(1, h, 1);
+    _m.compose(_p, _q, _s); city.setMatrixAt(i, _m);
+    city.setColorAt(i, cmap(d / DMAX));
+  });
+  city.instanceMatrix.needsUpdate = true; city.instanceColor.needsUpdate = true;
+}
+function refreshEnv(force) {
+  const sc = getScenario();
+  const bucket = sc.dynamicPop ? Math.floor(S.clock / 10) : -1;
+  const key = sc.dynamicPop + '|' + bucket;
+  if (!force && key === S.envKey) return;
+  S.envKey = key;
+  const t = sc.dynamicPop ? bucket * 10 : 0;
+  paintHeatmap(t, sc.dynamicPop); paintCity(t, sc.dynamicPop);
+}
+
+/* ---------- roads */
+let roadLines;
+function buildRoads() {
+  groups.roads.clear(); groups.odd.clear();
+  const pos = [], col = [];
+  const sc = E.normalizeScenario(net, getScenario());
+  for (const e of net.edges) {
+    const a = net.nodes[e.a], b = net.nodes[e.b];
+    const l = net.links.find((x) => x.edge === e.id);
+    const c = new THREE.Color(l.zone ? '#ff6b6b' : e.kind === 'radial' ? '#e0e6f5' : '#8a9ab8');
+    pos.push(...V(a.x, a.y, 0.06).toArray(), ...V(b.x, b.y, 0.06).toArray());
+    col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  roadLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 }));
+  groups.roads.add(roadLines);
+  // ODD overlay
+  for (const e of net.edges) {
+    const l = net.links.find((x) => x.edge === e.id);
+    if (!l.odd) continue;
+    const a = nodeV(e.a, 0.09), b = nodeV(e.b, 0.09);
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, len), new THREE.MeshBasicMaterial({ color: l.odd === 'always' ? '#00e5ff' : '#80d8ff', transparent: true, opacity: l.odd === 'always' ? 0.75 : 0.4 }));
+    m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); groups.odd.add(m);
+  }
+}
+buildRoads();
+
+/* ---------- nodes / labels */
+{
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: '#cfd8ea' }), net.nodes.length);
+  net.nodes.forEach((n, i) => { _m.makeTranslation(nodeV(i, 0.08)); inst.setMatrixAt(i, _m); });
+  groups.nodes.add(inst);
+  const ringGeo = new THREE.TorusGeometry(0.38, 0.06, 8, 32);
+  for (const w of net.waitNodes) {
+    const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#69f0ae' }));
+    r.rotation.x = Math.PI / 2; r.position.copy(nodeV(w, 0.1)); r.userData.wait = true; groups.nodes.add(r);
+  }
+  const lab = (text, cls, pos) => { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.textContent = text; const o = new CSS2DObject(d); o.position.copy(pos); groups.labels.add(o); return o; };
+  for (const d of net.districts) lab(d.name, 'dist', V(d.x, d.y, 0.3));
+  lab('출발 O · 금천', 'od', nodeV(net.origin, 1.4));
+  lab('도착 D · 노원', 'od', nodeV(net.dest, 1.4));
+  lab('도심(4대문) 규제구역', 'zone', V(E.CBD.x, E.CBD.y + E.CBD.ry + 0.4, 0.8));
+  for (const id of [net.origin, net.dest]) {
+    const pin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 16), new THREE.MeshStandardMaterial({ color: id === net.origin ? '#69f0ae' : '#ff5252', emissive: id === net.origin ? '#1b5e20' : '#7f0000' }));
+    pin.rotation.x = Math.PI; pin.position.copy(nodeV(id, 0.75)); groups.nodes.add(pin);
+  }
+}
+/* ---------- CBD zone (map: translucent wall / st: space-time prism) */
+const zoneMat = new THREE.MeshBasicMaterial({ color: '#ff5252', transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
+const zoneWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.6, 64, 1, true), zoneMat);
+zoneWall.scale.set(E.CBD.rx, 1, E.CBD.ry); zoneWall.position.copy(V(E.CBD.x, E.CBD.y, 0.8)); groups.zone.add(zoneWall);
+const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.985, 1.0, 96), new THREE.MeshBasicMaterial({ color: '#ff5252', side: THREE.DoubleSide }));
+zoneRing.rotation.x = -Math.PI / 2; zoneRing.scale.set(E.CBD.rx, E.CBD.ry, 1); zoneRing.position.copy(V(E.CBD.x, E.CBD.y, 0.07)); groups.zone.add(zoneRing);
+const prismMat = new THREE.MeshBasicMaterial({ color: '#ff1744', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+const prism = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, false), prismMat);
+const prismEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(1, 1, 1, 32, 1)), new THREE.LineBasicMaterial({ color: '#ff5252', transparent: true, opacity: 0.6 }));
+groups.st.add(prism, prismEdge);
+const timePlane = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), new THREE.MeshBasicMaterial({ color: '#4fc3f7', transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+timePlane.rotation.x = -Math.PI / 2; groups.st.add(timePlane);
+const timeFrame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(GW, GH)), new THREE.LineBasicMaterial({ color: '#4fc3f7', transparent: true, opacity: 0.5 }));
+timeFrame.rotation.x = -Math.PI / 2; groups.st.add(timeFrame);
+{ // time axis
+  const x0 = B.x0, y0 = B.y0;
+  const axis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(x0, y0, 0), V(x0, y0, T_END * TS)]), new THREE.LineBasicMaterial({ color: '#9fb3d9' }));
+  groups.st.add(axis);
+  for (let t = 0; t <= T_END; t += 30) {
+    const d = document.createElement('div'); d.className = 'lbl tick'; d.textContent = E.clock(t);
+    const o = new CSS2DObject(d); o.position.copy(V(x0 - 0.6, y0, t * TS)); groups.st.add(o);
+    const tick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(x0, y0, t * TS), V(x0 + 1.2, y0, t * TS)]), new THREE.LineBasicMaterial({ color: '#9fb3d9' }));
+    groups.st.add(tick);
+  }
+  const d = document.createElement('div'); d.className = 'lbl tick'; d.textContent = '시간 축 ↑';
+  const o = new CSS2DObject(d); o.position.copy(V(x0 - 0.6, y0, T_END * TS + 1)); groups.st.add(o);
+}
+function updatePrism() {
+  const sc = getScenario();
+  const [a, b] = sc.stw.window;
+  prism.visible = prismEdge.visible = sc.stw.enabled;
+  const h = Math.max(0.01, (b - a) * TS);
+  for (const m of [prism, prismEdge]) { m.scale.set(E.CBD.rx, h, E.CBD.ry); m.position.copy(V(E.CBD.x, E.CBD.y, a * TS + h / 2)); }
+  groups.nodes.children.forEach((c) => { if (c.userData.wait) c.visible = sc.wtw.enabled; });
+}
+
+/* ---------- routes */
+function routePoints(route, mode, lift) {
+  const pts = [];
+  if (mode === 'st') {
+    pts.push(nodeV(route.moves.length ? route.moves[0].from : net.origin, route.dep * TS));
+    let lastT = route.dep;
+    for (const m of route.moves) {
+      if (m.t0 > lastT) pts.push(nodeV(m.from, m.t0 * TS));
+      pts.push(nodeV(m.to, m.t1 * TS)); lastT = m.t1;
+    }
+  } else {
+    if (!route.moves.length) return pts;
+    pts.push(nodeV(route.moves[0].from, lift));
+    for (const m of route.moves) pts.push(nodeV(m.to, lift));
+  }
+  return pts;
+}
+function tubeFrom(pts, radius, color, opacity) {
+  const path = new THREE.CurvePath();
+  for (let i = 1; i < pts.length; i++) if (pts[i].distanceToSquared(pts[i - 1]) > 1e-8) path.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
+  if (!path.curves.length) return null;
+  const geo = new THREE.TubeGeometry(path, Math.max(8, path.curves.length * 10), radius, 6, false);
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, transparent: opacity < 1, opacity, roughness: 0.5 }));
+}
+function drawRoutes() {
+  groups.routes.clear();
+  S.draws.forEach((d, i) => {
+    const sel = d.highlight;
+    const lift = 0.18 + (sel ? 0.25 : i * 0.025);
+    const pts = routePoints(d.route, S.view === 'st' ? 'st' : 'map', lift);
+    const mesh = tubeFrom(pts, sel ? 0.13 : 0.06, d.color, sel ? 1 : (S.draws.some((x) => x.highlight) ? 0.35 : 0.85));
+    if (mesh) groups.routes.add(mesh);
+    if (S.view === 'st' && sel) { // footprint on ground
+      const f = tubeFrom(routePoints(d.route, 'map', 0.12), 0.05, d.color, 0.5);
+      if (f) groups.routes.add(f);
+    }
+  });
+  drawContacts();
+}
+
+/* ---------- trucks */
+function makeTruck(color, buffer, label) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3, emissive: color, emissiveIntensity: 0.25 });
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3), new THREE.MeshStandardMaterial({ color: '#eceff1', roughness: 0.4 }));
+  cab.position.set(0, 0.2, 0.36);
+  const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.5, 6, 12), mat);
+  tank.rotation.x = Math.PI / 2; tank.position.set(0, 0.24, -0.12);
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 1.0), new THREE.MeshStandardMaterial({ color: '#37474f' }));
+  chassis.position.y = 0.06;
+  body.add(cab, tank, chassis); body.scale.setScalar(1.5);
+  g.add(body);
+  const disk = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }));
+  disk.rotation.x = -Math.PI / 2; disk.position.y = 0.04; disk.scale.setScalar(buffer); g.add(disk);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(buffer); g.add(ring);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color }));
+  g.add(orb);
+  const d = document.createElement('div'); d.className = 'lbl veh'; d.textContent = label; d.style.borderColor = color;
+  const lo = new CSS2DObject(d); lo.position.set(0, 1.1, 0); g.add(lo);
+  g.userData = { body, disk, ring, orb, label: lo };
+  return g;
+}
+function setVehicles(list) {
+  groups.trucks.clear();
+  S.vehicles = list.map((v) => {
+    const obj = makeTruck(v.color, v.buffer, v.label);
+    groups.trucks.add(obj);
+    return Object.assign({}, v, { obj });
+  });
+}
+function routeState(route, t) {
+  if (!route.moves.length) return { node: net.origin, x: 0, y: 0, phase: 'none' };
+  const n0 = net.nodes[route.moves[0].from];
+  if (t <= route.dep) return { x: n0.x, y: n0.y, dir: null, phase: 'before' };
+  for (const m of route.moves) {
+    if (t < m.t0) { const n = net.nodes[m.from]; return { x: n.x, y: n.y, dir: null, phase: 'wait' }; }
+    if (t <= m.t1) {
+      const a = net.nodes[m.from], b = net.nodes[m.to], s = (t - m.t0) / Math.max(1e-6, m.t1 - m.t0);
+      return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s, dir: [b.x - a.x, b.y - a.y], phase: 'move', link: m.link };
+    }
+  }
+  const last = net.nodes[route.moves[route.moves.length - 1].to];
+  return { x: last.x, y: last.y, dir: null, phase: 'arrived' };
+}
+function updateTrucks() {
+  for (const v of S.vehicles) {
+    const st = routeState(v.route, S.clock);
+    const o = v.obj, u = o.userData;
+    const isST = S.view === 'st';
+    const tt = Math.min(Math.max(S.clock, v.route.dep), v.route.arr);
+    o.position.copy(V(st.x, st.y, isST ? tt * TS : 0));
+    u.body.visible = !isST; u.disk.visible = u.ring.visible = !isST; u.orb.visible = isST;
+    if (st.dir) u.body.rotation.y = Math.atan2(st.dir[0], -st.dir[1]);
+    const alpha = st.phase === 'before' || st.phase === 'arrived' ? 0.35 : 1;
+    u.body.traverse((c) => { if (c.material) { c.material.transparent = alpha < 1; c.material.opacity = alpha; } });
+    const pulse = 1 + 0.08 * Math.sin(performance.now() / 180);
+    u.ring.scale.setScalar(v.buffer * pulse);
+    u.label.element.style.opacity = alpha;
+  }
+}
+
+/* ---------- conflict markers */
+function drawContacts() {
+  groups.contacts.clear();
+  for (const c of S.contacts) {
+    let p;
+    if (c.edge !== undefined) { const e = net.edges[c.edge]; p = nodeV(e.a).add(nodeV(e.b)).multiplyScalar(0.5); }
+    else p = nodeV(c.node);
+    p.y = S.view === 'st' ? c.t * TS : 0.6;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(c.factor >= 1 ? 0.3 : 0.2, 14, 10), new THREE.MeshBasicMaterial({ color: c.factor >= 1 ? '#ff1744' : '#ffab40', transparent: true, opacity: 0.85 }));
+    m.position.copy(p); m.userData.t = c.t; groups.contacts.add(m);
+  }
+}
+
+/* ---------- views */
+function setView(v) {
+  S.view = v === 'top' ? 'map' : v;
+  document.querySelectorAll('#viewBox button[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  const st = S.view === 'st';
+  groups.city.visible = !st; groups.zone.visible = !st; groups.st.visible = st;
+  ground.material.opacity = st ? 0.55 : 0.9;
+  if (v === 'map') { camera.position.set(-4, 24, 24); controls.target.set(0, 0, 1); }
+  if (v === 'top') { camera.position.set(0, 38, 0.01); controls.target.set(0, 0, 0); }
+  if (st) { camera.position.set(-30, 24, 26); controls.target.set(0, 9, 0); }
+  updatePrism(); drawRoutes(); updateLegend();
+}
+document.querySelectorAll('#viewBox button[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+$('btnLabels').addEventListener('click', () => { S.labels = !S.labels; groups.labels.visible = S.labels; });
+$('showOdd').addEventListener('change', updateOddVisibility);
+function updateOddVisibility() { groups.odd.visible = S.tab === 't4' && $('showOdd').checked; }
+
+function updateLegend() {
+  const sc = getScenario();
+  $('legend').innerHTML = `<b>인구밀도</b> (천인/㎢${sc.dynamicPop ? ', 거주+유동' : ', 거주'})<div class="bar"></div><div class="ticks"><span>0</span><span>10</span><span>20</span><span>30</span><span>40+</span></div>
+  <div style="margin-top:6px"><span class="sw" style="background:#ff6b6b"></span>도심 규제구역 링크 &nbsp; <span class="sw" style="background:#e0e6f5"></span>방사형 간선</div>
+  <div><span class="sw" style="background:#69f0ae;border-radius:50%"></span>대기 허가지점(WTW) &nbsp;<span class="sw" style="background:#00e5ff"></span>ODD</div>
+  ${S.view === 'st' ? '<div style="margin-top:4px;color:#ffb4b4">■ 빨간 기둥 = 도심 통행규제의 시공간 영역<br>수직선 = 대기, 기울기 = 이동 속도</div>' : '<div style="margin-top:4px;color:var(--muted)">원판 = 차량 위험물 노출반경(실제 축척)</div>'}`;
+}
+
+/* ---------- clock */
+$('play').addEventListener('click', () => { S.playing = !S.playing; $('play').textContent = S.playing ? '⏸' : '▶'; });
+$('scrub').addEventListener('input', () => { S.clock = +$('scrub').value; });
+$('spd').addEventListener('change', () => { S.speed = +$('spd').value; });
+function updateClockUI() {
+  $('clock').textContent = E.clock(S.clock);
+  $('scrub').value = S.clock;
+  const sc = getScenario();
+  const ban = sc.stw.enabled && S.clock >= sc.stw.window[0] && S.clock < sc.stw.window[1];
+  const flag = $('banFlag');
+  if (!sc.stw.enabled) { flag.className = 'tag'; flag.textContent = '도심 규제 없음'; }
+  else if (ban) { flag.className = 'tag red'; flag.textContent = '도심 통행규제 중 (' + E.clock(sc.stw.window[0]) + '~' + E.clock(sc.stw.window[1]) + ')'; }
+  else { flag.className = 'tag green'; flag.textContent = '도심 통행 가능'; }
+  zoneMat.opacity = ban ? 0.25 + 0.1 * Math.sin(performance.now() / 250) : 0.06;
+  zoneRing.material.color.set(ban ? '#ff1744' : sc.stw.enabled ? '#ff8a80' : '#7f8fa8');
+  timePlane.position.y = timeFrame.position.y = S.clock * TS;
+  groups.contacts.children.forEach((m) => { m.visible = S.view === 'st' || Math.abs(m.userData.t - S.clock) < 6; });
+}
+
+/* ---------- resize & loop */
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h); labelRenderer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+let lastT = performance.now();
+function loop() {
+  const t = performance.now(), dt = (t - lastT) / 1000; lastT = t;
+  if (S.playing) { S.clock += dt * S.speed; if (S.clock > T_END) S.clock = 0; }
+  refreshEnv(false); updateClockUI(); updateTrucks();
+  controls.update(); renderer.render(scene, camera); labelRenderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+/* ================================================================ results UI */
+const R = $('results');
+const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+const won = (x) => (x / 1000).toFixed(1) + '천원';
+function busy(on) { $('busy').classList.toggle('on', on); }
+async function compute(fn) { busy(true); await new Promise((r) => setTimeout(r, 40)); try { return fn(); } finally { busy(false); } }
+function table(headers, rows, opts = {}) {
+  S.lastTable = { name: opts.name || 'result', headers, rows: rows.map((r) => r.cells || r) };
+  const th = headers.map((h, i) => `<th class="${i === (opts.leftCol ?? -1) ? 'l' : ''}">${h}</th>`).join('');
+  const tr = rows.map((r) => {
+    const cells = r.cells || r;
+    return `<tr class="${r.cls || ''}" ${r.attr || ''}>${cells.map((c, i) => `<td class="${i === (opts.leftCol ?? -1) ? 'l' : ''}">${r.html && r.html[i] != null ? r.html[i] : c}</td>`).join('')}</tr>`;
+  }).join('');
+  return `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+}
+function statCards(st) {
+  return `<div class="cards">
+    <div class="card"><div class="v">${st.tsnStates.toLocaleString()}</div><div class="k">TSN 노드(상태)</div></div>
+    <div class="card"><div class="v">${st.tsnArcs.toLocaleString()}</div><div class="k">TSN 링크</div></div>
+    <div class="card"><div class="v">${st.copies.toLocaleString()}</div><div class="k">유입링크 확장 노드</div></div>
+    <div class="card"><div class="v">${st.found}</div><div class="k">탐색 경로(TFP)</div></div>
+    <div class="card"><div class="v" style="color:var(--amber)">${st.ndpCount}</div><div class="k">비지배경로 NDP</div></div>
+    <div class="card"><div class="v">${st.msBuild + st.msSearch}<small style="font-size:11px"> ms</small></div><div class="k">계산시간 (변형 ${st.msBuild} + 탐색 ${st.msSearch})</div></div>
+  </div>`;
+}
+function seqHTML(route) {
+  const parts = [`${route.moves.length ? route.moves[0].from : '-'}<sup>${route.dep}</sup>`];
+  let lastT = route.dep;
+  for (const m of route.moves) {
+    if (m.t0 > lastT) parts.push(`${m.from}<sup>${m.t0}</sup><span style="color:#69f0ae">(대기${m.t0 - lastT}분)</span>`);
+    parts.push(`${m.to}<sup>${m.t1}</sup>`); lastT = m.t1;
+  }
+  return parts.join(' → ');
+}
+function ndpColor(i) { return PALETTE[i % PALETTE.length]; }
+
+/* ---------- Pareto chart */
+function drawPareto(canvas, res, sel, xKey = 'time', yKey) {
+  if (!canvas || !res.paths.length) return;
+  yKey = yKey || (res.scenario.objectives.includes('risk') ? 'risk' : 'exposure');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+  const P = { l: 44, r: 12, t: 14, b: 34 };
+  const xs = res.paths.map((p) => p.attr[xKey]), ys = res.paths.map((p) => p.attr[yKey]);
+  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) * 0.97, y1 = Math.max(...ys) * 1.02;
+  const X = (v) => P.l + (v - x0) / (x1 - x0) * (W - P.l - P.r), Y = (v) => H - P.b - (v - y0) / (y1 - y0) * (H - P.t - P.b);
+  ctx.strokeStyle = '#24324f'; ctx.fillStyle = '#8b9bb8'; ctx.font = '10.5px sans-serif'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const xv = x0 + (x1 - x0) * i / 5, yv = y0 + (y1 - y0) * i / 5;
+    ctx.beginPath(); ctx.moveTo(X(xv), P.t); ctx.lineTo(X(xv), H - P.b); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(P.l, Y(yv)); ctx.lineTo(W - P.r, Y(yv)); ctx.stroke();
+    ctx.fillText(xv.toFixed(0), X(xv) - 8, H - P.b + 13); ctx.fillText(yv.toFixed(yKey === 'risk' ? 0 : 1), 4, Y(yv) + 3);
+  }
+  ctx.fillText(xKey === 'time' ? '통행시간(분) →' : xKey, W - 100, H - 6);
+  ctx.save(); ctx.translate(11, P.t + 90); ctx.rotate(-Math.PI / 2); ctx.fillText(yKey === 'risk' ? '위험지수 →' : '평균 노출인구(천인/㎢) →', 0, 0); ctx.restore();
+  res.paths.forEach((p) => { if (p.ndp) return; ctx.fillStyle = 'rgba(140,155,184,.35)'; ctx.beginPath(); ctx.arc(X(p.attr[xKey]), Y(p.attr[yKey]), 2.5, 0, 7); ctx.fill(); });
+  const nd = res.ndp.slice().sort((a, b) => a.attr[xKey] - b.attr[xKey]);
+  res.ndp.forEach((p, i) => {
+    ctx.fillStyle = ndpColor(i); ctx.beginPath(); ctx.arc(X(p.attr[xKey]), Y(p.attr[yKey]), p === sel ? 6.5 : 4.5, 0, 7); ctx.fill();
+    if (p === sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; }
+  });
+  ctx.fillStyle = '#c9d4e8'; ctx.fillText('● NDP  ○ 지배경로(DP)', P.l + 6, P.t + 10);
+  canvas.onclick = (ev) => {
+    const r = canvas.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    let best = null, bd = 1e9;
+    for (const p of res.ndp) { const d = Math.hypot(X(p.attr[xKey]) - mx, Y(p.attr[yKey]) - my); if (d < bd) { bd = d; best = p; } }
+    if (best && bd < 15) selectPath(best);
+  };
+}
+
+/* ---------- single solve */
+function showSolve(res, title, opts = {}) {
+  S.res = res; S.contacts = [];
+  const best = res.ndp.reduce((b, p) => (!b || p.attr.Z < b.attr.Z ? p : b), null) || res.paths[0];
+  S.sel = opts.keepSel && res.ndp.includes(S.sel) ? S.sel : best;
+  renderSolve(title);
+  applySolveDraw();
+}
+function applySolveDraw() {
+  const res = S.res, sc = res.scenario;
+  S.draws = res.ndp.map((p, i) => ({ route: p.route, color: ndpColor(i), highlight: p === S.sel }));
+  const cls = E.HAZMAT[sc.hazClass];
+  const mcol = sc.mode !== 'manned' ? MODE_COLOR[sc.mode] : cls.color;
+  setVehicles(S.sel ? [{ route: S.sel.route, color: mcol, buffer: sc.buffer, label: 'k=' + S.sel.k }] : []);
+  drawRoutes();
+}
+function selectPath(p) { S.sel = p; renderSolve(S.title); applySolveDraw(); S.clock = p.route.dep; }
+function renderSolve(title) {
+  S.title = title;
+  const res = S.res, sc = res.scenario, sel = S.sel;
+  if (!res.paths.length) { R.innerHTML = `<h2>${title}</h2><p class="note" style="color:var(--warn)">조건을 만족하는 시간 종속적 가능경로(TFP)가 없습니다. 시간창을 완화해 보세요.</p>`; return; }
+  const rows = res.ndp.map((p, i) => ({
+    cells: [p.k, f1(p.attr.Z), f1(p.attr.exposure), p.attr.risk, p.attr.time, f1(p.attr.dist), p.attr.changes, p.attr.waits, E.clock(p.route.dep) + '→' + E.clock(p.route.arr), p.attr.zone ? '통과' : '-'],
+    html: { 0: `<span class="sw" style="background:${ndpColor(i)}"></span>${p.k}`, 9: p.attr.zone ? '<span class="tag red">통과</span>' : '<span class="tag green">우회</span>' },
+    cls: 'click' + (p === sel ? ' sel' : ''), attr: `data-k="${p.k}"`,
+  }));
+  const zoneShare = res.ndp.filter((p) => p.attr.zone).length;
+  R.innerHTML = `<h2>${title}</h2>
+    ${statCards(res.stats)}
+    <div class="note">조건: ${sc.stw.enabled ? `<span class="tag red">도심규제 ${E.clock(sc.stw.window[0])}~${E.clock(sc.stw.window[1])}</span>` : '<span class="tag">도심 비규제</span>'}
+      <span class="tag">DTW ${E.clock(sc.dtw[0])}~${E.clock(sc.dtw[1])}</span> <span class="tag">ATW ~${E.clock(sc.atw[1])}</span> <span class="tag">OTW ${sc.otw}분</span>
+      ${sc.wtw.enabled ? '<span class="tag green">WTW 대기허용</span>' : ''} <span class="tag blue">${E.HAZMAT[sc.hazClass].name} · 반경 ${Math.round(sc.buffer * 1000)}m</span>
+      ${sc.dynamicPop ? '<span class="tag blue">유동인구</span>' : ''}${sc.congestion ? '<span class="tag blue">혼잡</span>' : ''}${sc.mode !== 'manned' ? `<span class="tag blue">${E.MODES[sc.mode].name}</span>` : ''}</div>
+    <h3>파레토 분포 — ${res.stats.found}개 경로 중 NDP ${res.ndp.length}개 (점 클릭 시 경로 선택)</h3>
+    <canvas class="chart" id="pareto"></canvas>
+    <h3>비지배경로(NDP) 목록 — 논문 표2·표5 형식 (행 클릭 시 3D 경로·차량 표시)</h3>
+    ${table(['k', '통행속성 Z', '평균노출(천인/㎢)', '위험지수', '통행시간(분)', '거리(km)', '경로변경', '대기(분)', '출발→도착', '도심'], rows, { name: 'ndp' })}
+    <p class="note">Z = θ₁·평균노출 + θ₂·통행시간 + θ₃·경로변경 (논문 식 1). k는 ${res.stats.found}개 경로 중 탐색 순위. NDP ${res.ndp.length}개 중 도심 통과 ${zoneShare}개.</p>
+    ${sel ? `<h3>선택 경로 k=${sel.k} 상세 — 논문 표3 형식 (노드<sup style="color:var(--amber)">도착시각(분)</sup>)</h3>
+    <div class="seq">${seqHTML(sel.route)}</div>
+    <table class="kv"><tbody>
+      <tr><td>통행 도로</td><td>${sel.attr.roads.join(' → ')}</td></tr>
+      <tr><td>경로 변경</td><td>${sel.attr.changes}회</td></tr>
+      <tr><td>출발 → 도착</td><td>${E.clock(sel.route.dep)} → ${E.clock(sel.route.arr)} (${sel.attr.time}분, 대기 ${sel.attr.waits}분)</td></tr>
+      <tr><td>평균 노출인구 / 위험지수</td><td>${f1(sel.attr.exposure)} 천인/㎢ / ${sel.attr.risk}</td></tr>
+      <tr><td>운송비용(추정)</td><td>${sel.attr.won.toLocaleString()}원 (인건비·원격관제 + 연료 ${460}원/km)</td></tr>
+      <tr><td>탐색 비용(가법 스칼라)</td><td>${f1(sel.cost)}</td></tr>
+    </tbody></table>` : ''}`;
+  R.querySelectorAll('tr[data-k]').forEach((tr) => tr.addEventListener('click', () => selectPath(res.paths.find((p) => p.k === +tr.dataset.k))));
+  requestAnimationFrame(() => drawPareto($('pareto'), res, sel));
+}
+
+async function runSolve(extra, title) {
+  const sc = getScenario(extra);
+  const res = await compute(() => E.solve(net, sc));
+  S.clock = sc.dtw[0];
+  updatePrism(); updateLegend();
+  showSolve(res, title || '경로·스케줄 탐색 결과');
+}
+
+/* ---------- compare regulation */
+async function runCompareReg() {
+  const [a, b] = await compute(() => [E.solve(net, getScenario({ stw: { enabled: false, window: [tmin('stw0'), tmin('stw1')] } })),
+    E.solve(net, getScenario({ stw: { enabled: true, window: [tmin('stw0'), tmin('stw1')] } }))]);
+  document.querySelector('input[name=reg][value=on]').checked = true; updatePrism(); updateLegend();
+  const summ = (r) => {
+    const n = r.ndp, avg = (k) => n.reduce((s, p) => s + p.attr[k], 0) / Math.max(1, n.length);
+    const bz = n.reduce((bb, p) => (!bb || p.attr.Z < bb.attr.Z ? p : bb), null);
+    return [r.stats.found, n.length, n.filter((p) => p.attr.zone).length, f1(avg('time')), f1(Math.min(...n.map((p) => p.attr.time))), f1(avg('exposure')), f1(avg('dist')), f1(avg('changes'))];
+  };
+  const hdr = ['구분', '탐색경로', 'NDP', '도심통과', 'NDP 평균시간', '최소시간', '평균노출', '평균거리', '평균변경'];
+  const A = summ(a), Bv = summ(b);
+  const bestA = a.ndp.reduce((x, p) => (!x || p.attr.Z < x.attr.Z ? p : x), null), bestB = b.ndp.reduce((x, p) => (!x || p.attr.Z < x.attr.Z ? p : x), null);
+  R.innerHTML = `<h2>재현 비교: 도심 비규제 vs 규제(${E.clock(tmin('stw0'))}~${E.clock(tmin('stw1'))})</h2>
+    ${table(hdr, [['비규제', ...A], ['규제', ...Bv]], { name: 'compare_regulation' })}
+    <table class="kv"><tbody>
+      <tr><td><span class="sw" style="background:#ff5252"></span>비규제 Z 최소 (k=${bestA.k})</td><td>${bestA.attr.roads.join(' → ')} · ${bestA.attr.time}분 · 노출 ${f1(bestA.attr.exposure)}</td></tr>
+      <tr><td><span class="sw" style="background:#69f0ae"></span>규제 Z 최소 (k=${bestB.k})</td><td>${bestB.attr.roads.join(' → ')} · ${bestB.attr.time}분 · 노출 ${f1(bestB.attr.exposure)}</td></tr>
+    </tbody></table>
+    <h3>논문 결과와 경향 비교</h3>
+    <table><thead><tr><th class="l">항목</th><th class="l">논문 (서울 실데이터)</th><th class="l">본 시스템 (가상 네트워크)</th></tr></thead><tbody>
+      <tr><td class="l">NDP 수 (300개 중)</td><td class="l">비규제 15 → 규제 22</td><td class="l">비규제 ${a.ndp.length} → 규제 ${b.ndp.length}</td></tr>
+      <tr><td class="l">비규제 k=1 경로</td><td class="l">도심 통과 (시흥대로→…→퇴계로→…동1로)</td><td class="l">${a.paths[0].attr.zone ? '도심 통과' : '우회'} (${a.paths[0].attr.roads.join('→')})</td></tr>
+      <tr><td class="l">규제 시 경로</td><td class="l">남부순환로·송파대로 부근 외곽 경로</td><td class="l">도심통과 NDP ${b.ndp.filter((p) => p.attr.zone).length}개, Z 최소: ${bestB ? bestB.attr.roads.join('→') : '-'}</td></tr>
+      <tr><td class="l">통행시간</td><td class="l">규제 시 증가 (k=1: 73.4 → 103.1분)</td><td class="l">Z 최소 경로 ${bestA ? bestA.attr.time : '-'} → ${bestB ? bestB.attr.time : '-'}분, k=1 ${a.paths[0].attr.time} → ${b.paths[0].attr.time}분</td></tr>
+    </tbody></table>
+    <p class="note">빨강 = 비규제 Z 최소 경로, 초록 = 규제 Z 최소 경로. 시공간 큐브 뷰에서 규제 경로가 빨간 규제 기둥을 피해 가는 모습을 확인할 수 있습니다.</p>`;
+  S.contacts = [];
+  S.draws = [{ route: bestA.route, color: '#ff5252', highlight: true }, { route: bestB.route, color: '#69f0ae', highlight: true }];
+  setVehicles([{ route: bestA.route, color: '#ff5252', buffer: 0.2, label: '비규제' }, { route: bestB.route, color: '#69f0ae', buffer: 0.2, label: '규제' }]);
+  S.clock = 0; drawRoutes();
+}
+
+/* ---------- E1 class compare */
+async function runClassCompare() {
+  const classes = ['flammable', 'gas', 'toxic', 'oxidizer', 'corrosive'];
+  const list = await compute(() => classes.map((c) => ({ c, r: E.solve(net, getScenario({ hazClass: c, bufferOverride: null, K: 150 })) })));
+  const rows = list.map(({ c, r }) => {
+    const b = r.ndp.reduce((x, p) => (!x || p.attr.Z < x.attr.Z ? p : x), null);
+    const minRisk = r.ndp.reduce((x, p) => (!x || p.attr.risk < x.attr.risk ? p : x), null);
+    return { cells: [E.HAZMAT[c].name, E.HAZMAT[c].buffer * 1000, E.HAZMAT[c].severity, r.ndp.length, f1(b.attr.exposure), b.attr.risk, b.attr.time, minRisk.attr.risk, minRisk.attr.time], route: minRisk.attr.roads.join(' → '),
+      html: { 0: `<span class="sw" style="background:${E.HAZMAT[c].color}"></span>${E.HAZMAT[c].name.split('(')[0]}<br><small style="color:var(--muted)">${E.HAZMAT[c].un}</small>` } };
+  });
+  const sc = getScenario();
+  R.innerHTML = `<h2>E1 품목별 위험도 차등 비교 ${sc.dynamicPop ? '(유동인구 반영)' : '(거주인구)'}</h2>
+    ${table(['품목', '반경(m)', '심각도', 'NDP', 'Z최소 노출', 'Z최소 위험', 'Z최소 시간', '최소위험 NDP 위험', '그 시간'], rows, { name: 'hazmat_classes', leftCol: 0 })}
+    <table class="kv"><tbody>${rows.map((r, i) => `<tr><td><span class="sw" style="background:${E.HAZMAT[list[i].c].color}"></span>${E.HAZMAT[list[i].c].un} 최소위험 경로</td><td>${r.route}</td></tr>`).join('')}</tbody></table>
+    <p class="note">위험지수 = Σ 심각도 × 모드계수 × 버퍼 내 평균 인구밀도 × 링크거리. 반경이 넓고 심각도가 큰 품목(독성가스)일수록 같은 경로라도 위험지수가 커지고, NDP 집합에서 위험을 줄이는 대안 경로의 가치가 커집니다. 화면에는 품목별 위험 최소 NDP 경로를 품목 색으로 표시합니다.</p>`;
+  S.contacts = [];
+  S.draws = list.map(({ c, r }) => ({ route: r.ndp.reduce((x, p) => (!x || p.attr.risk < x.attr.risk ? p : x), null).route, color: E.HAZMAT[c].color, highlight: true }));
+  setVehicles(list.map(({ c, r }, i) => ({ route: S.draws[i].route, color: E.HAZMAT[c].color, buffer: E.HAZMAT[c].buffer, label: E.HAZMAT[c].un })));
+  S.clock = 0; drawRoutes();
+}
+
+/* ---------- E2 fleet */
+let fleet = E.presetFleet(net);
+function renderFleetTable() {
+  const opts = (sel) => Object.values(E.HAZMAT).filter((h) => h.id !== 'paper').map((h) => `<option value="${h.id}" ${h.id === sel ? 'selected' : ''}>${h.un}</option>`).join('');
+  const nn = (id) => `(${net.nodes[id].c},${net.nodes[id].r})`;
+  $('fleetTbl').innerHTML = `<thead><tr><th class="l">차량</th><th>품목</th><th>O→D</th><th>출발(분)</th></tr></thead><tbody>${fleet.map((v, i) => `
+    <tr><td class="l"><span class="sw" style="background:${E.HAZMAT[v.cls].color}"></span>${v.id} ${v.name}</td>
+    <td><select data-i="${i}" class="fcls" style="background:var(--bg);color:var(--text);border:1px solid var(--line)">${opts(v.cls)}</select></td>
+    <td>${nn(v.o)}→${nn(v.d)}</td>
+    <td><input type="number" class="fdep" data-i="${i}" value="${v.dep}" min="0" max="120" style="width:46px;background:var(--bg);color:var(--text);border:1px solid var(--line)"></td></tr>`).join('')}</tbody>`;
+  document.querySelectorAll('.fcls').forEach((s) => s.addEventListener('change', () => { fleet[+s.dataset.i].cls = s.value; renderFleetTable(); }));
+  document.querySelectorAll('.fdep').forEach((s) => s.addEventListener('change', () => { fleet[+s.dataset.i].dep = +s.value; }));
+}
+renderFleetTable();
+async function runFleetCompare() {
+  const base = getScenario();
+  const opt = { sepMin: num('sep'), penalty: num('pen'), hard: $('hard').checked, K: 60 };
+  const [ind, coo] = await compute(() => [E.runFleet(net, base, fleet, Object.assign({}, opt, { coordinated: false })), E.runFleet(net, base, fleet, Object.assign({}, opt, { coordinated: true }))]);
+  S.fleetRes = { ind, coo };
+  renderFleet();
+}
+function renderFleet() {
+  const { ind, coo } = S.fleetRes;
+  const tot = (x) => [x.totals.feasible + '/' + fleet.length, x.totals.contacts, x.totals.severeContacts, x.totals.conflictIndex, x.totals.time, x.totals.dist, x.totals.risk, won(x.totals.won)];
+  const pct = (a, b) => (a === 0 ? '-' : ((b - a) / a * 100).toFixed(0) + '%');
+  const rows = fleet.map((v, i) => {
+    const a = ind.vehicles[i].pick, b = coo.vehicles[i].pick;
+    return { cells: [v.id + ' ' + E.HAZMAT[v.cls].un, a ? a.attr.time : '-', b ? b.attr.time : '-', a ? a.attr.risk : '-', b ? b.attr.risk : '-', b ? b.attr.roads.join('→') : '불가'],
+      html: { 0: `<span class="sw" style="background:${E.HAZMAT[v.cls].color}"></span>${v.id} ${E.HAZMAT[v.cls].un}` } };
+  });
+  const view = document.querySelector('input[name=fleetView]:checked').value === 'ind' ? ind : coo;
+  R.innerHTML = `<h2>E2 다차량 시공간 위험도 상충 — 독립 탐색 vs 관리센터 조정</h2>
+    ${table(['방식', '배정', '접촉(건)', '혼재금지 접촉', '상충지수', '총 시간(분)', '총 거리(km)', '총 위험지수', '총 비용'], [['독립 탐색(현행)', ...tot(ind)], ['관리센터 조정(확장)', ...tot(coo)]], { name: 'fleet_totals' })}
+    <div class="cards">
+      <div class="card"><div class="v" style="color:var(--ok)">${pct(ind.totals.contacts, coo.totals.contacts)}</div><div class="k">시공간 접촉 변화</div></div>
+      <div class="card"><div class="v" style="color:var(--ok)">${pct(ind.totals.severeContacts, coo.totals.severeContacts)}</div><div class="k">혼재금지 접촉 변화</div></div>
+      <div class="card"><div class="v" style="color:var(--amber)">${pct(ind.totals.time, coo.totals.time)}</div><div class="k">총 통행시간 변화(비용)</div></div>
+    </div>
+    <h3>차량별 결과 (독립 → 조정)</h3>
+    ${table(['차량', '시간(독립)', '시간(조정)', '위험(독립)', '위험(조정)', '조정 경로'], rows, { leftCol: 5 })}
+    <p class="note">접촉 = 두 차량이 같은 링크를 ±${num('sep')}분 이내에 함께 쓰거나 같은 교차로를 함께 지나는 경우. 상충지수 = Σ 혼재계수(혼재금지 1.0, 그 외 0.3). 빨간 구는 혼재금지 접촉, 주황 구는 일반 접촉 위치입니다. <b>시공간 큐브 뷰</b>에서는 접촉이 일어난 시각의 높이에 표시됩니다. 지금 3D에 표시 중인 결과: <b>${view === ind ? '독립 탐색' : '관리센터 조정'}</b></p>`;
+  S.contacts = view.contacts;
+  S.draws = view.vehicles.filter((o) => o.pick).map((o) => ({ route: o.pick.route, color: E.HAZMAT[o.vehicle.cls].color, highlight: true }));
+  setVehicles(view.vehicles.filter((o) => o.pick).map((o) => ({ route: o.pick.route, color: E.HAZMAT[o.vehicle.cls].color, buffer: E.HAZMAT[o.vehicle.cls].buffer, label: o.vehicle.id })));
+  S.clock = 0; drawRoutes();
+}
+document.querySelectorAll('input[name=fleetView]').forEach((r) => r.addEventListener('change', () => S.fleetRes && renderFleet()));
+
+/* ---------- E3 modes */
+async function runModes() {
+  const list = await compute(() => E.compareModes(net, getScenario()));
+  const rows = list.map(({ mode, result, best }) => ({
+    cells: [mode.name, result.stats.found, result.ndp.length, best ? best.attr.time : '-', best ? f1(best.attr.dist) : '-', best ? best.attr.risk : '-', best ? won(best.attr.won) : '-', best ? (best.attr.oddShare * 100).toFixed(0) + '%' : '-'],
+    html: { 0: `<span class="sw" style="background:${MODE_COLOR[mode.id]}"></span>${mode.name}` },
+  }));
+  const m = list.find((x) => x.mode.id === 'manned').best;
+  R.innerHTML = `<h2>E3 유인 · 혼합 · L4 자율주행 비교 (ODD 제약)</h2>
+    ${table(['모드', '탐색경로', 'NDP', '시간(분)', '거리(km)', '위험지수', '비용', 'ODD구간'], rows, { name: 'modes' })}
+    <table class="kv"><tbody>${list.map(({ mode, best }) => `<tr><td><span class="sw" style="background:${MODE_COLOR[mode.id]}"></span>${mode.name}</td><td>${best ? best.attr.roads.join(' → ') : '경로 없음'}</td></tr>`).join('')}</tbody></table>
+    <h3>유인 대비 변화</h3>
+    ${table(['모드', '시간', '위험지수', '비용'], list.filter((x) => x.best && x.mode.id !== 'manned').map(({ mode, best }) => [mode.name,
+      ((best.attr.time - m.attr.time) / m.attr.time * 100).toFixed(1) + '%', ((best.attr.risk - m.attr.risk) / m.attr.risk * 100).toFixed(1) + '%', ((best.attr.won - m.attr.won) / m.attr.won * 100).toFixed(1) + '%']))}
+    <p class="note"><b>가정</b>: 자율주행 구간의 사고 위험계수 L4 0.5, L3 0.7 / 인건비 420원/분, 원격관제 L4 120원/분, L3 60원/분 / 연료 460원/km / L3는 ODD 진입·이탈 때 제어권 전환 2분. L4는 ODD 링크(상시 노선 + 비첨두 노선)만 쓸 수 있어 탐색 가능한 경로 수가 크게 줄어듭니다. 이것이 시간-공간 네트워크에서의 ODD 시간창 제약입니다.</p>`;
+  $('modeTbl').innerHTML = list.map(({ mode, best }) => `<tr><td><span class="sw" style="background:${MODE_COLOR[mode.id]}"></span>${mode.name}</td><td>${best ? best.attr.time + '분 · 위험 ' + best.attr.risk : '경로 없음'}</td></tr>`).join('');
+  S.contacts = [];
+  const ok = list.filter((x) => x.best);
+  S.draws = ok.map((x) => ({ route: x.best.route, color: MODE_COLOR[x.mode.id], highlight: true }));
+  setVehicles(ok.map((x) => ({ route: x.best.route, color: MODE_COLOR[x.mode.id], buffer: getScenario().bufferOverride ?? E.HAZMAT[$('haz').value].buffer, label: x.mode.id === 'auto' ? 'L4' : x.mode.id === 'mixed' ? 'L3' : '유인' })));
+  S.clock = 0; drawRoutes();
+}
+
+/* ---------- experiments */
+function bestZ(r) { return r.ndp.reduce((x, p) => (!x || p.attr.Z < x.attr.Z ? p : x), null); }
+async function x2() {
+  const rows = await compute(() => {
+    const out = [];
+    for (let d = 0; d <= 150; d += 10) {
+      const r = E.solve(net, getScenario({ dtw: [d, d], stw: { enabled: true, window: [tmin('stw0'), tmin('stw1')] }, wtw: { enabled: true, nodes: net.waitNodes, window: [0, 300], costPerMin: num('wcost') }, K: 100 }));
+      const b = bestZ(r);
+      out.push(b ? [E.clock(d), r.ndp.length, b.attr.time, b.attr.waits, f1(b.attr.exposure), b.attr.changes, b.attr.zone ? '통과' : '우회', E.clock(b.route.arr), f1(b.attr.Z)] : [E.clock(d), 0, '-', '-', '-', '-', '-', '-', '-']);
+    }
+    return out;
+  });
+  R.innerHTML = `<h2>X2 출발시각 스윕 (도심규제 ${E.clock(tmin('stw0'))}~${E.clock(tmin('stw1'))} + 허가지점 대기 허용)</h2>
+    ${table(['출발', 'NDP', '통행시간', '대기', '평균노출', '변경', '도심', '도착', 'Z'], rows, { name: 'departure_sweep' })}
+    <p class="note">DTW를 단일 시각으로 고정하고 출발시각을 10분씩 늦춰 가며 Z 최소 NDP를 찾았습니다. 규제가 끝나기 직전에 출발하면 허가지점에서 대기한 뒤 도심을 통과하는 경로가 나오고, 규제가 끝난 뒤 출발하면 짧은 도심 통과 경로가 다시 선택됩니다. 이렇게 시간창이 경로와 스케줄을 함께 결정한다는 점이 TSN 모델의 핵심입니다.</p>`;
+}
+async function x3() {
+  const rows = await compute(() => {
+    const out = [];
+    for (let w1 = 0; w1 <= 0.81; w1 += 0.1) {
+      const rest = 1 - w1, ws = [w1, rest * 4 / 7, rest * 3 / 7];
+      const r = E.solve(net, getScenario({ weights: ws, K: 150 }));
+      const p = r.paths.reduce((x, q) => (!x || q.attr.Z < x.attr.Z ? q : x), null);
+      out.push([ws.map((x) => x.toFixed(2)).join(' / '), f1(p.attr.exposure), p.attr.risk, p.attr.time, f1(p.attr.dist), p.attr.changes, p.attr.zone ? '통과' : '우회', p.attr.roads.join('→')]);
+    }
+    return out;
+  });
+  R.innerHTML = `<h2>X3 가중치 민감도 (θ₂:θ₃ = 4:3 고정, θ₁ 변화)</h2>${table(['θ₁/θ₂/θ₃', '평균노출', '위험지수', '시간', '거리', '변경', '도심', 'Z 최소 경로'], rows, { name: 'weight_sensitivity', leftCol: 7 })}
+    <p class="note">논문의 한계 ④(가중치 0.3/0.4/0.3을 임의로 정함)에 대한 분석입니다. K개 경로 중 해당 가중치로 계산한 Z 최소 경로를 고릅니다. θ₁(위험 가중치)을 키우면 선택 경로가 도심(고밀도)을 피하고 통행시간이 늘어나는 상충관계를 확인할 수 있습니다.</p>`;
+}
+async function x4() {
+  const rows = await compute(() => [0.2, 0.5, 0.8].map((b) => {
+    const r = E.solve(net, getScenario({ bufferOverride: b, K: 150 }));
+    const p = bestZ(r), lr = r.ndp.reduce((x, q) => (!x || q.attr.exposure < x.attr.exposure ? q : x), null);
+    return [b * 1000 + 'm', r.ndp.length, f1(p.attr.exposure), p.attr.time, p.attr.roads.join('→'), f1(lr.attr.exposure), lr.attr.time, lr.attr.roads.join('→')];
+  }));
+  R.innerHTML = `<h2>X4 노출반경 민감도 (논문 200m vs FHWA 800m)</h2>${table(['반경', 'NDP', 'Z최소 노출', 'Z최소 시간', 'Z최소 경로', '최소노출', '최소노출 시간', '최소노출 경로'], rows, { name: 'buffer_sensitivity', leftCol: 7 })}
+    <p class="note">논문의 한계 ③에 대한 분석입니다. 반경이 넓어질수록 링크 사이 노출 차이가 평탄해져(주변 고밀도 지역이 함께 잡힘) NDP 구성과 최소 노출 경로가 바뀝니다.</p>`;
+}
+async function x5() {
+  const rows = await compute(() => [0, 2, 5, 10, 15].map((sep) => {
+    const base = getScenario();
+    const a = E.runFleet(net, base, fleet, { sepMin: sep, penalty: num('pen'), coordinated: false, K: 60 });
+    const b = E.runFleet(net, base, fleet, { sepMin: sep, penalty: num('pen'), coordinated: true, K: 60 });
+    return [sep + '분', a.totals.contacts, b.totals.contacts, a.totals.severeContacts, b.totals.severeContacts, a.totals.time, b.totals.time, a.totals.risk, b.totals.risk];
+  }));
+  R.innerHTML = `<h2>X5 다차량 이격시간 민감도 (독립 → 조정)</h2>${table(['이격', '접촉(독립)', '접촉(조정)', '혼재금지(독립)', '혼재금지(조정)', '총시간(독립)', '총시간(조정)', '총위험(독립)', '총위험(조정)'], rows, { name: 'fleet_separation' })}
+    <p class="note">요구 이격시간이 길수록 상충을 피하는 데 드는 추가 통행시간(시스템 비용)이 커집니다. 관리센터가 정할 안전 이격 기준과 운송 효율 사이의 상충관계를 보여 줍니다.</p>`;
+}
+async function xTest() {
+  const log = await compute(() => E.selfTest());
+  R.innerHTML = `<h2>알고리즘 자기검증</h2>${table(['테스트', '결과', '내용'], log.map((l) => ({ cells: [l.name, l.pass ? 'PASS' : 'FAIL', l.detail], html: { 1: l.pass ? '<span class="tag green">PASS</span>' : '<span class="tag red">FAIL</span>' } })), { name: 'self_test', leftCol: 2 })}
+    <p class="note">① 논문 그림 6의 NDP 예제 ② 논문 식 (1)을 표 2 값으로 다시 계산 ③ 유입링크기반 K경로 알고리즘의 순위를 무작위 DAG 전수열거와 비교 ④ 실제 네트워크에서 5가지 시간창 제약 위반 여부 ⑤ 탐색 비용의 단조성을 검사합니다. ②에서 찾은 논문 표 2의 NDP 판정 불일치(k=7)는 정의 1을 엄격하게 적용했을 때 드러나는 사항으로, 보고서 분석에 활용할 수 있습니다.</p>`;
+}
+function exportCSV() {
+  const t = S.lastTable; if (!t) return;
+  const esc = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  const csv = '﻿' + [t.headers, ...t.rows].map((r) => r.map(esc).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `hazmat_${t.name}.csv`; a.click();
+}
+function exportPNG() {
+  renderer.render(scene, camera);
+  const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = `hazmat_3d_${S.view}_${E.clock(S.clock).replace(':', '')}.png`; a.click();
+}
+
+/* ---------- about */
+function renderAbout() {
+  R.innerHTML = `<div class="about">
+  <h2>1. 재현 모델 (신성일, 2007)</h2>
+  <p><b>동적 교통망 → 시간-공간 네트워크 변형(TSNP).</b> 07:00~12:00을 1분 단위 정수 시간(0…300)으로 나누고, 상태 (유입링크 a, 시각 t)를 정적 노드로 펼칩니다. 링크 a=(i→j)를 시각 t에 출발하면 (a, t+τ<sub>a</sub>(t))로 이어지고, 대기 링크는 (a,t)→(a,t+1)입니다. 가상 출발지 R은 출발시간창 안의 (O,t)에, 도착시간창 안의 (D,t)는 가상 도착지 S에 연결합니다. 상태가 유입링크를 기억하기 때문에 도로명 변경(경로변경횟수)을 회전비용으로 정확히 계산할 수 있습니다.</p>
+  <p><b>5가지 시간창.</b> DTW·ATW는 R/S 연결 링크로, STW(도심 07:30~09:00 통행규제)는 해당 시간대에 규제구역 링크를 만들지 않는 방식으로, WTW는 허가지점의 대기 링크와 선형 대기비용으로, OTW는 도착−출발 ≤ 상한으로 반영합니다.</p>
+  <p><b>유입링크기반 K경로 탐색 (Azevedo et al., 1993).</b> TSN은 시간이 늘 증가하는 DAG이므로 위상순서 DP로 최단거리 π를 구합니다. k번째 경로 p<sub>k</sub>를 찾으면, p<sub>k</sub> 위에서 유입링크가 2개 이상인 첫 노드부터 종점까지 사본 노드 x′를 만들고 p<sub>k</sub>의 유입링크를 뺀 나머지 유입링크를 모두 복사합니다. 그러면 새 종점 S′까지의 최단경로가 원래 네트워크의 k+1번째 경로가 됩니다. 사본은 나가는 링크가 없어 기존 π가 바뀌지 않으므로 반복마다 O(경로길이 × 유입차수)로 계산됩니다. 공간적으로 루프가 있는 경로(같은 교차로를 다른 시각에 다시 지나는 경로)는 비루프 조건에 따라 제외합니다.</p>
+  <p><b>다목적 속성과 NDP.</b> 논문 식 (1) Z = θ₁·r + θ₂·t + θ₃·c (θ = 0.3, 0.4, 0.3)를 그대로 씁니다. 탐색 단계에서는 가법성을 위해 링크 위험을 r<sub>a</sub>·ℓ<sub>a</sub>/L<sub>ref</sub>(L<sub>ref</sub> = OD 최단거리)로 스칼라화하고, 탐색된 K개 경로를 정의 1·2(모든 속성 ≤, 하나 이상 <)에 따라 NDP와 DP로 나눕니다.</p>
+  <h2>2. 데이터 가정 (서울 원자료 대체)</h2>
+  <table class="kv"><tbody>
+    <tr><td>네트워크</td><td>12×11 격자를 기반으로 한 가상 간선도로망 127노드·207링크(양방향 414). 한강 교량 5개, 도심 관통 방사축(대방로–한강로–고산자로)</td></tr>
+    <tr><td>위험도</td><td>링크 중심 반경 200m 버퍼 내 평균 인구밀도(천인/㎢). 거주인구 = 9개 생활권 가우시안 + 기본값 2, 한강 = 0</td></tr>
+    <tr><td>유동인구(E1)</td><td>도심 38·강남 30·여의도 24·구로 12 피크. 07:00 25% → 09:00 100%, 거주인구 07:00 100% → 10:00 60%</td></tr>
+    <tr><td>속도·시간</td><td>30km/h(500m/분), 통행시간은 정수 분으로 반올림(최소 1분). 혼잡 옵션: 도심·강남 07:30~09:30 0.7배</td></tr>
+    <tr><td>OD</td><td>금천(시흥대로 남단) → 노원(동일로 북단), 07:00 출발</td></tr>
+  </tbody></table>
+  <h2>3. 확장 아이디어</h2>
+  <p><b>E1 품목별·시간대별 위험도.</b> 노출반경(인화성 200m / LPG 500m / 독성가스 800m(FHWA)) × 심각도 가중치에 시간대별 유동인구를 더해 r<sub>a</sub>(t)를 동적으로 정의합니다. TSN에서는 링크마다 출발 시각이 정해져 있으므로 시간 종속 위험을 정확히 반영할 수 있습니다. (논문 한계 ①·③ 보완)</p>
+  <p><b>E2 다차량 시공간 위험도 상충.</b> 관리센터가 신고 순서대로 차량을 배정하면서, 앞서 배정된 차량들의 (링크, 시간구간) 점유를 TSN 링크의 벌점(혼재계수 × 벌점, 또는 사용 금지)으로 반영합니다. 논문 그림 3의 “타 위험물 운송차량 위험도 상충” 개념을 알고리즘으로 구현한 것입니다.</p>
+  <p><b>E3 자율주행 ODD.</b> 링크별 ODD(상시/비첨두)를 TSN 링크 생성 조건으로 넣어 L4 자율주행 화물차의 운행 가능 구간·시간대를 표현하고, 유인/L3/L4의 시간·위험·비용을 비교합니다.</p>
+  <h2>4. 3D 시각화</h2>
+  <p><b>지도 뷰</b>: 인구밀도 히트맵과 밀도에 비례하는 건물 높이(유동인구를 켜면 시간에 따라 변함), 도심 규제구역(규제 시간에는 붉게 점멸), NDP 경로 튜브, 위험물 차량과 노출반경 원판(실제 축척)을 보여 줍니다.<br><b>시공간 큐브 뷰</b>: 세로축 = 시간. TSN 경로를 3D 궤적으로 보여 주며, 수직 구간은 대기, 기울기는 속도이고, 도심 통행규제는 빨간 시공간 기둥으로 나타납니다. 규제 시나리오의 경로가 기둥을 피해 가는 모습과 다차량 접촉 지점이 직관적으로 드러납니다.</p>
+  </div>`;
+  S.lastTable = null;
+}
+
+/* ---------- tabs */
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  S.tab = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === S.tab));
+  updateOddVisibility();
+  if (S.tab === 't6') renderAbout();
+}));
+$('btnSolve').addEventListener('click', () => runSolve(null, '① 논문 재현 — 경로·스케줄 탐색 결과'));
+$('btnSolve2').addEventListener('click', () => runSolve(null, '② E1 품목·유동인구 반영 탐색 결과'));
+$('btnSolve4').addEventListener('click', () => runSolve(null, '④ E3 ' + E.MODES[$('mode').value].name + ' 탐색 결과'));
+$('btnCompareReg').addEventListener('click', runCompareReg);
+$('x1').addEventListener('click', runCompareReg);
+$('btnClass').addEventListener('click', runClassCompare);
+$('btnFleet').addEventListener('click', runFleetCompare);
+$('btnModes').addEventListener('click', runModes);
+$('x2').addEventListener('click', x2); $('x3').addEventListener('click', x3); $('x4').addEventListener('click', x4); $('x5').addEventListener('click', x5);
+$('xTest').addEventListener('click', xTest);
+$('csv').addEventListener('click', exportCSV); $('png').addEventListener('click', exportPNG);
+document.querySelectorAll('input[name=reg], #stw0, #stw1, #wtwOn').forEach((el) => el.addEventListener('change', () => { updatePrism(); updateLegend(); }));
+
+/* ---------- boot */
+resize(); refreshEnv(true); setView('map'); updateOddVisibility(); loop();
+runSolve(null, '① 논문 재현 — 경로·스케줄 탐색 결과 (도심 비규제)');
+</script>
+<script>
+  window.addEventListener('error', (e) => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = '오류: ' + e.message + ' — 인터넷 연결(Three.js CDN)과 engine.js 위치를 확인하세요.'; });
+</script>
+</body>
+</html>

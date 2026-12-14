@@ -401,7 +401,7 @@ function refreshEnv(force) {
 /* ---------- roads */
 let roadLines;
 function buildRoads() {
-  groups.roads.clear();
+  clearG(groups.roads);
   const pos = [], col = [];
   const sc = E.normalizeScenario(net, getScenario());
   for (const e of net.edges) {
@@ -419,7 +419,7 @@ function buildRoads() {
   buildOdd(new Set());
 }
 function buildOdd(extra) {
-  groups.odd.clear();
+  clearG(groups.odd);
   for (const e of net.edges) {
     const l = net.links.find((x) => x.edge === e.id);
     const ext = extra.has(e.road) && !l.odd;
@@ -513,7 +513,7 @@ function tubeFrom(pts, radius, color, opacity) {
   return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, transparent: opacity < 1, opacity, roughness: 0.5 }));
 }
 function drawRoutes() {
-  groups.routes.clear();
+  clearG(groups.routes);
   S.draws.forEach((d, i) => {
     const sel = d.highlight;
     const lift = 0.18 + (sel ? 0.25 : i * 0.025);
@@ -552,8 +552,12 @@ function makeTruck(color, buffer, label) {
   g.userData = { body, disk, ring, orb, label: lo };
   return g;
 }
+function clearG(g) { // 중첩된 CSS2D 라벨의 DOM 요소까지 제거
+  g.traverse((o) => { if (o.isCSS2DObject && o.element.parentNode) o.element.parentNode.removeChild(o.element); });
+  g.clear();
+}
 function setVehicles(list) {
-  groups.trucks.clear();
+  clearG(groups.trucks);
   S.vehicles = list.map((v) => {
     const obj = makeTruck(v.color, v.buffer, v.label);
     groups.trucks.add(obj);
@@ -593,7 +597,7 @@ function updateTrucks() {
 
 /* ---------- conflict markers */
 function drawContacts() {
-  groups.contacts.clear();
+  clearG(groups.contacts);
   for (const c of S.contacts) {
     let p;
     if (c.edge !== undefined) { const e = net.edges[c.edge]; p = nodeV(e.a).add(nodeV(e.b)).multiplyScalar(0.5); }
@@ -1050,10 +1054,10 @@ document.querySelectorAll('input[name=reg], #stw0, #stw1, #wtwOn').forEach((el) 
 groups.incident = new THREE.Group(); groups.marks = new THREE.Group(); scene.add(groups.incident, groups.marks);
 for (const inc of E.INCIDENTS) $('incSel').insertAdjacentHTML('beforeend', `<option value="${inc.id}">${inc.name}</option>`);
 const MODE_TAG = (m) => (m === 'auto' ? '<span class="tag blue">L4</span>' : '<span class="tag">유인</span>');
-function clearExtras() { groups.incident.clear(); groups.marks.clear(); S.incRes = null; }
+function clearExtras() { clearG(groups.incident); clearG(groups.marks); S.incRes = null; }
 function edgeMid(eid, h = 0) { const e = net.edges[eid]; return nodeV(e.a, h).add(nodeV(e.b, h)).multiplyScalar(0.5); }
 function drawIncident() {
-  groups.incident.clear(); groups.marks.clear();
+  clearG(groups.incident); clearG(groups.marks);
   const r = S.incRes; if (!r) return;
   const c = r.closure, e = net.edges[c.edge];
   const a = nodeV(e.a), b = nodeV(e.b), len = a.distanceTo(b), mid = edgeMid(c.edge);
